@@ -198,6 +198,11 @@
     z-index: 50;
     padding: .6rem 1rem;
     background: #F5EDEB;
+    /* Lives outside <main class="page"> (moved in the markup below) specifically so
+       .hero-card isn't bound by .page's 900px max-width — the header box can keep
+       growing on large-phone/landscape/tablet widths independent of the rest of
+       the page grid, which intentionally stays capped at 900px. */
+    margin-bottom: 24px; /* replaces the 24px gap .page's flex layout used to provide when this was its first child */
   }
   /* Scroll-to-shrink card. Width is never touched (stays 100% of .hero-wrap,
      same horizontal padding at every scroll position) — only `height` is
@@ -207,17 +212,36 @@
      overflow:hidden is what keeps this from ever recalculating layout mid-
      scroll: the card is always exactly the height JS just set, full stop. */
   .hero-card {
+    /* Single fluid scale, shared by both the expanded and .shrunk state below.
+       Reference range is 320px → 600px: matured by ~430px (iPhone 14 Pro Max
+       portrait) instead of needing tablet/desktop width to stop looking
+       "shrunk", and already at its max well before 600px so wide/landscape
+       phones (e.g. 932px landscape) render at full size instead of looking
+       capped. Shrunk sizes are derived from these same variables (see
+       .hero-card.shrunk rules) so the two states can never drift out of
+       proportion with each other. */
+    --hero-title-size: clamp(.9rem,  .21rem + 3.43vw, 1.5rem);
+    --hero-sub-size:   clamp(.75rem, .41rem + 1.71vw, 1.05rem);
+    --hero-btn-size:   clamp(.85rem, .34rem + 2.57vw, 1.3rem);
+    --hero-btn-pad-y:  clamp(.55rem, -.02rem + 2.86vw, 1.05rem);
+    --hero-btn-pad-x:  clamp(1.1rem, -.79rem + 9.43vw, 2.75rem);
+    --hero-gap:        clamp(.55rem, -.82rem + 6.86vw, 1.75rem);
     border-radius: 18px;
     background: #fff;
     border: 2px solid #E8C5CB;
     width: 100%;
+    /* Was 100% (i.e. bound by .page's 900px cap) — now grows independently up to
+       1200px, then self-centers within the full-width .hero-wrap. */
+    max-width: 1200px;
+    margin: 0 auto;
     box-sizing: border-box;
-    padding: 0 1.5rem;
+    padding: 0 clamp(1rem, -1.29rem + 11.43vw, 3rem);
     height: 150px;
     display: flex;
+    flex-direction: row; /* row-reverse would flip it — dir="rtl" on <html> already puts .hero-text (1st child) on the right and .hero-btn (last child) on the left */
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--hero-gap);
     overflow: hidden;
     box-shadow: 0 4px 24px rgba(194,132,140,.15);
     will-change: height;
@@ -225,7 +249,9 @@
   }
   /* Reached minimum height — one line only (sub/Line-2 collapses out below).
      Text and button both stay put (space-between) — button no longer vanishes,
-     it just scales down ~25% in place, per the current spec. */
+     it just scales down in place, proportionally to its expanded size at the
+     same viewport width (see calc(var(...) * ratio) below), instead of
+     dropping to a fixed small size regardless of screen size. */
   .hero-card.shrunk {
     height: 80px;
     border-radius: 14px;
@@ -237,25 +263,30 @@
     align-items: flex-start; /* RTL: flex-start = right edge, per spec */
     text-align: right;
     gap: .4rem;
-    min-width: 0;
+    flex-grow: 1; /* claims the extra room on a wide card instead of leaving it as dead space next to the button */
+    flex-shrink: 1;
+    min-width: 0; /* lets the column shrink below its text's intrinsic width instead of forcing the card wider */
     transition: gap .3s ease-out;
   }
   /* Sparkle icon removed from markup — no CSS needed for it. */
   .hero-title {
     position: relative;
-    font-size: clamp(.85rem, 2.2vw, 1.15rem);
+    font-size: var(--hero-title-size);
     font-weight: 800;
     color: #2C2C2A;
     line-height: 1.4;
     white-space: nowrap; /* one line always; explicit <br> in .hero-sub is the only allowed break */
     overflow: hidden;
-    text-overflow: ellipsis;
+    text-overflow: ellipsis; /* keeps the title visible-but-truncated instead of being cut off with no indicator, at any card size */
     max-width: 100%;
+    transition: font-size .3s ease-out;
   }
   .hero-title span { color: #C2848C; }
-  .hero-card.shrunk .hero-title { font-size: .95rem; }
+  /* Same fluid --hero-title-size as the expanded state, just scaled down by a
+     fixed ratio — grows with the viewport instead of being frozen at .95rem. */
+  .hero-card.shrunk .hero-title { font-size: calc(var(--hero-title-size) * .74); }
   .hero-sub {
-    font-size: clamp(.72rem, 1.8vw, .88rem);
+    font-size: var(--hero-sub-size);
     font-weight: 500; color: #8B6A6D; line-height: 1.5;
     white-space: nowrap; /* nowrap doesn't suppress an explicit <br> — only prevents unwanted wrap */
     max-height: 48px;
@@ -264,25 +295,33 @@
     transition: max-height .3s ease-out, opacity .3s ease-out, margin .3s ease-out;
   }
   .hero-card.shrunk .hero-sub { max-height: 0; opacity: 0; margin: 0; }
-  /* Button is always visible now — it just scales down ~25% (padding + font-size)
-     in the same .3s step as the card's height, instead of collapsing away. */
+  /* Button is always visible now — it just scales down in place (padding +
+     font-size) in the same .3s step as the card's height, instead of
+     collapsing away. */
   .hero-btn {
-    display: inline-block;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center; /* fallback if flex centering is ever unsupported/overridden */
     background: #C2848C; color: #fff;
     font-family: 'Heebo', sans-serif;
-    font-size: 1rem; font-weight: 800;
+    font-size: var(--hero-btn-size); font-weight: 800;
     border: none; border-radius: 999px;
-    padding: .75rem 2rem;
+    padding: var(--hero-btn-pad-y) var(--hero-btn-pad-x);
     white-space: nowrap;
     cursor: pointer;
     box-shadow: 0 4px 14px rgba(194,132,140,.4);
     transition: background .15s, transform .12s, padding .3s ease-out, font-size .3s ease-out;
     text-decoration: none;
-    flex-shrink: 0;
+    flex-shrink: 1; /* was 0 — this is what let the button force the text into overflow/clipping on narrow screens */
+    min-width: 0;
   }
+  /* Derived from the same --hero-btn-* fluid variables at a fixed ratio, so the
+     button/text proportions stay consistent between expanded and shrunk at
+     every viewport width, not just at the one size this used to be tuned for. */
   .hero-card.shrunk .hero-btn {
-    padding: .56rem 1.5rem;
-    font-size: .75rem;
+    font-size: calc(var(--hero-btn-size) * .78);
+    padding: calc(var(--hero-btn-pad-y) * .72) calc(var(--hero-btn-pad-x) * .72);
   }
   .hero-btn:hover { background: #B3757D; transform: translateY(-1px); }
 
@@ -516,6 +555,15 @@
     transition: width .18s ease, height .18s ease, box-shadow .18s ease;
   }
   button.cat-circle svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } /* was 18px — +20% */
+  /* Icon is sized as a % of the circle, so it scales and re-centers automatically
+     as the button's own width/height transition runs — no separate icon transition needed. */
+  button.cat-circle img {
+    width: 60%;
+    height: 60%;
+    object-fit: contain;
+    pointer-events: none;
+    display: block;
+  }
   button.cat-circle.active {
     width: 55px; height: 55px; min-width: 55px; /* was 46px — scaled proportionally */
     box-shadow: 0 3px 12px rgba(242,196,98,.7);
@@ -642,7 +690,19 @@
     gap: 9px;
     padding: .7rem .7rem .75rem;
     background: #C2848C;
-    border-radius: 0 0 18px 18px;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+    transition: border-radius .25s ease;
+  }
+  /* When the light-pink header docks at the top (see updateCatStickyStates),
+     round the dark-pink grid's top corners to match the header's own 18px —
+     together they read as one seamless card instead of the header floating
+     detached above a square-topped container. */
+  .cat-card.is-stuck .product-grid {
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
   }
 
   /* ── Product card internal layout ─────────────────
@@ -679,6 +739,7 @@
     margin-bottom: 5px;
   }
   .pc-img svg { width: 24px; height: 24px; stroke: #D9B0B8; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pc-img img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
 
   /* Name: fixed height, always at same Y position above badges */
   .pc-name {
@@ -788,11 +849,12 @@
   .modal-input.valid   { background: #E8F5E9; border-color: #66BB6A; }
   .modal-input.invalid { background: #FDECEA; border-color: #EF9A9A; }
   .modal-save-btn {
-    all: unset; width: 60%; text-align: center;
+    all: unset; width: 60%; text-align: center; /* fallback if flex centering is ever unsupported/overridden */
     background: #C2848C; color: #fff;
-    border-radius: 11px; padding: .65rem;
+    border-radius: 11px; padding: .65rem 1.25rem;
     font-size: 14px; font-weight: 700;
-    cursor: pointer; display: block;
+    cursor: pointer; display: flex; justify-content: center; align-items: center;
+    box-sizing: border-box;
     margin: 0 auto;
   }
   .modal-save-btn:hover:not(:disabled) { background: #B3757D; }
@@ -896,6 +958,8 @@
   }
   .recycle-restore-btn {
     all: unset;
+    display: flex; justify-content: center; align-items: center;
+    text-align: center; /* fallback if flex centering is ever unsupported/overridden */
     background: #C2848C; color: #fff;
     font-size: 11px; font-weight: 700;
     border-radius: 8px; padding: .35rem .7rem;
@@ -965,11 +1029,13 @@
   .add-modal-row { display: flex; gap: .5rem; align-items: flex-end; }
   .add-modal-row > div { flex: 1; }
   .add-submit-btn {
-    all: unset; width: 100%; text-align: center;
+    all: unset; width: 100%; text-align: center; /* fallback if flex centering is ever unsupported/overridden */
     background: #C2848C; color: #fff;
-    border-radius: 11px; padding: .65rem;
+    border-radius: 11px; padding: .65rem 1.25rem;
     font-size: 14px; font-weight: 700;
-    cursor: pointer; display: block; margin-top: .2rem;
+    cursor: pointer; display: flex; justify-content: center; align-items: center;
+    box-sizing: border-box;
+    margin-top: .2rem;
   }
   .add-submit-btn:hover:not(:disabled) { background: #B3757D; }
   .add-submit-btn:disabled { background: #D9B0B8; cursor: default; opacity: .6; }
@@ -985,13 +1051,14 @@
   .pc-scroll.no-img { justify-content: center; }
 
   .add-submit-btn {
-    all: unset; display: block;
+    all: unset; display: flex; justify-content: center; align-items: center;
     width: 60%; margin: .2rem auto 0;
-    text-align: center;
+    text-align: center; /* fallback if flex centering is ever unsupported/overridden */
     background: #C2848C; color: #fff;
-    border-radius: 11px; padding: .65rem;
+    border-radius: 11px; padding: .65rem 1.25rem;
     font-size: 14px; font-weight: 700;
     cursor: pointer;
+    box-sizing: border-box;
   }
   .add-submit-btn:hover:not(:disabled) { background: #B3757D; }
   .add-submit-btn:disabled { background: #D9B0B8; cursor: default; opacity: .6; }
@@ -1039,12 +1106,13 @@
   }
   .profile-edit-btn {
     all: unset;
+    display: flex; justify-content: center; align-items: center;
     color: #fff; font-size: 12px; font-weight: 600;
     border: 1.4px solid rgba(255,255,255,.65);
     border-radius: 9999px;
     padding: .42rem 1.1rem;
     cursor: pointer;
-    text-align: center;
+    text-align: center; /* fallback if flex centering is ever unsupported/overridden */
   }
   .profile-edit-btn:hover { background: rgba(255,255,255,.12); }
 
@@ -1072,21 +1140,22 @@
   <p>כל מה שאתן צריכות לדעת לגיוס</p>
 </header>
 
-<main class="page" id="homeContent">
-
-  <!-- AI Hero — sticky, compacts on scroll -->
-  <div class="hero-wrap">
-    <div class="hero-card" id="heroCard">
-      <div class="hero-text">
-        <div class="hero-title" id="heroTitle">
-          <span class="title-full" id="heroTitleFull">רוצה להכין את<br>ה-רשימה<br>ה-מושלמת?</span>
-          <span class="title-compact" id="heroTitleCompact" style="display:none">רוצה שנתחיל?</span>
-        </div>
-        <div class="hero-sub" id="heroSub">תעני על כמה שאלות<br>וניצור רשימה שמושלמת לך</div>
+<!-- AI Hero — sticky, compacts on scroll. Lives outside .page so it isn't
+     bound by .page's 900px max-width (see .hero-wrap/.hero-card CSS). -->
+<div class="hero-wrap">
+  <div class="hero-card" id="heroCard">
+    <div class="hero-text">
+      <div class="hero-title" id="heroTitle">
+        <span class="title-full" id="heroTitleFull">רוצה להכין את<br>ה-רשימה<br>ה-מושלמת?</span>
+        <span class="title-compact" id="heroTitleCompact" style="display:none">רוצה שנתחיל?</span>
       </div>
-      <button class="hero-btn" id="startQuizBtn">צרי לי רשימה חכמה</button>
+      <div class="hero-sub" id="heroSub">תעני על כמה שאלות<br>וניצור רשימה שמושלמת לך</div>
     </div>
+    <button class="hero-btn" id="startQuizBtn">צרי לי רשימה חכמה</button>
   </div>
+</div>
+
+<main class="page" id="homeContent">
 
   <!-- CONTAINER 2 -->
   <div class="container-box">
@@ -1572,7 +1641,7 @@
       btn: 'צרי לי רשימה חכמה'
     },
     existing: {
-      full: 'הרשימה שלך מחכה לך',
+      full: 'הרשימה שלך<br>מחכה לך!!!',
       compact: 'הרשימה שלך מחכה לך',
       sub: 'שמרנו לך את הכלללל',
       btn: 'חזרה לרשימה שלך'
@@ -1660,7 +1729,7 @@ const CATS = [
       {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c41ukjql'},
       {f:'pharm',icon:'🌟',lbl:'פארם'},
     ]},
-    {id:'h2',name:'קליפס בננה שחור/חום',qty:4,f:['all','online','pharm'],alts:[
+    {id:'h2',name:'קליפס בננה שחור או חום',qty:4,f:['all','online','pharm'],alts:[
       {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
       {f:'pharm',icon:'🌟',lbl:'פארם'},
     ]},
@@ -1670,33 +1739,33 @@ const CATS = [
       {f:'pharm',icon:'🌟',lbl:'פארם'},
       {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3ocVWdX'},
     ]},
-    {id:'h26',name:"ג'ל גבות + מסקרה",qty:1,f:['all','pharm'],tag:''},
+    {id:'h26',name:"גל גבות ומסקרה",qty:1,f:['all','pharm'],tag:''},
     // 🌸 היגיינה
     {id:'h16',name:'מוצרי היגיינה נשית',qty:1,f:['all','pharm'],tag:''},
     {id:'h17',name:'מגבונים לחים',qty:1,f:['all','pharm'],tag:''},
     {id:'h18',name:'נייר טואלט לגיבוי',qty:1,f:['all','pharm'],tag:''},
-    {id:'h24',name:"ג'ל כביסה / דפי כביסה",qty:1,f:['all','pharm'],tag:''},
+    {id:'h24',name:"גל כביסה",qty:1,f:['all','pharm'],tag:''},
     // 🩹 עזרה ראשונה
     {id:'h22',name:'פלסטרים קומפיד לרגליים',qty:1,f:['all','pharm'],tag:''},
-    {id:'h23',name:'אקמול / אדוויל',qty:1,f:['all','pharm'],tag:''},
+    {id:'h23',name:'תרופות מתאימות לכן',qty:1,f:['all','pharm'],tag:''},
     {id:'h25',name:'פינצטה',qty:1,f:['all','pharm'],tag:''},
-    {id:'h32',name:'גלח"ץ',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h32',name:'גלחץ',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
   ]},  { cls:'c1', title:'📄 מסמכים אישיים', items:[
     {id:'d1',name:'צו גיוס',qty:1,f:['all','must'],tag:'🔴 פריט חובה'},
     {id:'d2',name:'תעודה מזהה',qty:1,f:['all','must'],tag:'🔴 פריט חובה'},
     {id:'d6',name:'פרטי חשבון בנק (שם הבנק, מספר הסניף ומספר חשבון)',qty:1,f:['all','must'],tag:'🔴 פריט חובה',scroll:true},
   ]},
-  { cls:'c3', title:'🏃 בגדי מד"ס וכושר', items:[
+  { cls:'c3', title:'🏃 בגדי מדס וכושר', items:[
     {id:'m2',name:'חולצות ספורט',qty:4,f:['all','online','fashion'],alts:[
-      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c4LD3qEP'},
       {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
     ]},
     {id:'m3',name:'גוזיות ספורט',qty:3,f:['all','online','fashion'],alts:[
-      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3L9hvyX'},
       {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
     ]},
-    {id:'m1',name:'טייצים שחור/כחול כהה',qty:4,f:['all','online','fashion'],alts:[
-      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+    {id:'m1',name:'טייצים שחור או כחול כהה',qty:4,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3uKavJ5'},
       {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
     ]},
   ]},
@@ -1712,7 +1781,7 @@ const CATS = [
     {id:'s3',name:'שקיות חימום',qty:1,f:['all','stars'],tag:''},
   ]},
   { cls:'c5', title:'❄️ ביגוד תרמי', items:[
-    {id:'t1',name:'חולצות תרמיות ירוק זית/שחור',qty:3,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'t1',name:'חולצות תרמיות ירוק זית או שחור',qty:3,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
     {id:'t2',name:'גרביים תרמיות עבות',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
   ]},
   { cls:'c6', title:'⛺ אריזה ונשיאה', items:[
@@ -1760,7 +1829,7 @@ const ITEM_RULES = {
 
 // Name-governed item (watch model depends on service track)
 const WATCH_ITEM_ID = 's2';
-const WATCH_NAMES = { combat: 'שעון דיגיטלי עם סטופר', noncombat: 'שעון רגיל' };
+const WATCH_NAMES = { combat: 'שעון דיגיטלי עם סטופר', noncombat: 'שעון' };
 
 // Visibility-governed items — shown only for combat track
 const COMBAT_ONLY_ITEM_IDS = ['s4', 'p5', 's3']; // מימיות, פנס ראש, שקיות חימום
@@ -2216,16 +2285,30 @@ const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 // Recycling icon — category header target
 const RECYCLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.5 4h-5L12 2z"/><path d="M4.5 17l-2.5-4 4.3-7.4"/><path d="M19.5 17l2.5-4-4.3-7.4"/><path d="M4.5 17h15"/><path d="M9.5 17l2.5 4 2.5-4"/></svg>';
 
-const CAT_ICONS = {
-  all: '<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="0.6" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="0.6" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="0.6" fill="currentColor" stroke="none"/></svg>',
-  c1: '<svg viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 3h7l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>',
-  c2: '<svg viewBox="0 0 24 24"><path d="M9 4l-3 2-3 3 2 2 2-1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-9l2 1 2-2-3-3-3-2-2 2h-2z"/></svg>',
-  c3: '<svg viewBox="0 0 24 24"><path d="M5 8v8"/><path d="M19 8v8"/><path d="M3 9v6"/><path d="M21 9v6"/><path d="M7 12h10"/></svg>',
-  c4: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><polyline points="12 9 12 12 13.5 13.5"/></svg>',
-  c5: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="16" x2="9" y2="20"/><line x1="15" y1="16" x2="15" y2="20"/><line x1="7" y1="20" x2="17" y2="20"/></svg>',
-  c6: '<svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"/><circle cx="12" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/><path d="M9 20h6"/></svg>',
-  c7: '<svg viewBox="0 0 24 24"><path d="M9 6V4a3 3 0 0 1 6 0v2"/><line x1="12" y1="9" x2="12" y2="20"/><line x1="9" y1="12" x2="9" y2="20"/><line x1="15" y1="12" x2="15" y2="20"/><line x1="6" y1="9" x2="18" y2="9"/></svg>',
-};
+// Nav-bar category icons live in images/תמונות אייקונים נאב בר עליון/ and are
+// named after the category exactly — no per-category mapping is kept here.
+const CAT_ICON_DIR = 'images/תמונות אייקונים נאב בר עליון';
+const ALL_CATEGORIES_ICON_NAME = 'כל הקטגוריות';
+
+function getCategoryIconPath(categoryName) {
+  return `${CAT_ICON_DIR}/${encodeURIComponent(categoryName)}.png`;
+}
+
+// Category titles are prefixed with a decorative emoji (e.g. "👗 ביגוד...") —
+// strip it to get the plain name the icon file is expected to match.
+function getCategoryIconName(cat) {
+  return cat.title.replace(/^\S+\s*/u, '');
+}
+
+function createCatIcon(categoryName) {
+  const img = document.createElement('img');
+  img.src = getCategoryIconPath(categoryName);
+  img.alt = categoryName;
+  img.loading = 'lazy';
+  // Missing/mismatched file → fall back to a plain circle instead of a broken-image glyph.
+  img.onerror = () => img.remove();
+  return img;
+}
 
 const root = document.getElementById('root');
 const pf = document.getElementById('pf');
@@ -2286,6 +2369,7 @@ function renderCatBar() {
   all.className = 'cat-circle' + (activeCat === 'all' ? ' active' : '');
   all.setAttribute('aria-label', 'הכל');
   all.title = 'הכל';
+  all.appendChild(createCatIcon(ALL_CATEGORIES_ICON_NAME));
   all.onclick = () => { activeCat = 'all'; closePops(); render(false); };
   bar.appendChild(all);
   CATS.forEach(cat => {
@@ -2294,6 +2378,7 @@ function renderCatBar() {
     b.className = 'cat-circle' + (activeCat === cat.cls ? ' active' : '');
     b.setAttribute('aria-label', cat.title);
     b.title = cat.title;
+    b.appendChild(createCatIcon(getCategoryIconName(cat)));
     b.onclick = () => { activeCat = cat.cls; closePops(); render(false); };
     bar.appendChild(b);
   });
@@ -2382,6 +2467,37 @@ function renderStoreTags() {
 function updateStoreTriggerLabel() {
   const lbl = document.getElementById('storeTriggerLbl');
   lbl.textContent = selectedStores.length ? `נבחרו ${selectedStores.length} חנויות` : 'כל החנויות';
+}
+
+// Builds the product image path from the product name — every file in
+// images/תמונות מוצרים/ is named after its product, so no per-item mapping is kept here.
+function getProductImagePath(productName) {
+  return `images/תמונות מוצרים/${encodeURIComponent(productName)}.png`;
+}
+
+// Reusable trigger/dropdown wiring: registers the pair so a single shared
+// document click listener (see closeDropdownsOutside) can close it when the
+// click lands outside both the trigger and the dropdown panel.
+const registeredDropdowns = [];
+
+function setupDropdownToggle(triggerEl, dropdownEl) {
+  // No stopPropagation: the click must bubble to the shared document listener
+  // so that opening this dropdown closes any other open one (its own trigger
+  // is protected by the .contains() check in closeDropdownsOutside).
+  triggerEl.onclick = () => {
+    const isOpen = dropdownEl.classList.toggle('open');
+    triggerEl.classList.toggle('open', isOpen);
+  };
+  registeredDropdowns.push({ trigger: triggerEl, dropdown: dropdownEl });
+}
+
+function closeDropdownsOutside(target) {
+  registeredDropdowns.forEach(({ trigger, dropdown }) => {
+    if (!trigger.contains(target) && !dropdown.contains(target)) {
+      dropdown.classList.remove('open');
+      trigger.classList.remove('open');
+    }
+  });
 }
 
 function render(preserveScroll, newItemId) {
@@ -2526,7 +2642,13 @@ function render(preserveScroll, newItemId) {
       if (!it.userAdded && cat.cls !== 'c1' && !it.noImg) {
         const img = document.createElement('div');
         img.className = 'pc-img';
-        img.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+        const placeholderSvg = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+        const photo = document.createElement('img');
+        photo.src = getProductImagePath(it.name);
+        photo.alt = it.name;
+        photo.loading = 'lazy';
+        photo.onerror = () => { img.innerHTML = placeholderSvg; };
+        img.appendChild(photo);
         scrollArea.appendChild(img);
       }
 
@@ -2597,6 +2719,8 @@ function render(preserveScroll, newItemId) {
     area.appendChild(card);
   });
 
+  requestAnimationFrame(updateCatStickyStates);
+
   if (unlock) {
     root.scrollTop = scrollLockY;
     requestAnimationFrame(() => {
@@ -2606,6 +2730,57 @@ function render(preserveScroll, newItemId) {
   }
 }
 
+// Detects when each category's .cat-header has actually docked at
+// top: var(--nav-h), toggling .is-stuck on its .cat-card so the CSS can round
+// the product-grid's top corners to match the now-floating header.
+//
+// A plain scroll listener reading the header's own rendered position (same
+// pattern as updateHeroHeight above) rather than an IntersectionObserver on a
+// sentinel: near the bottom of a short category, position:sticky continuously
+// eases the header's top below var(--nav-h) as its own .cat-card runs out of
+// room to keep it pinned in — a sentinel (unaffected by that container
+// constraint) never crosses any threshold during that easing and so can't
+// detect it. Reading getBoundingClientRect().top directly on every scroll
+// tick catches that case correctly: "stuck" only while the header is genuinely
+// pinned at var(--nav-h), not while it's already being carried off-screen.
+// Top-level (not nested in initListApp) so render() can call it after every
+// rebuild of .cat-card.
+const CAT_STICKY_DEBUG = true; // TEMP — remove once the trigger is confirmed correct
+function updateCatStickyStates() {
+  const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 90;
+  document.querySelectorAll('.cat-card').forEach(card => {
+    const header = card.querySelector('.cat-header');
+    const container = card.querySelector('.product-grid'); // the dark-pink container
+    if (!header || !container) return;
+    const headerTop = header.getBoundingClientRect().top;
+    const containerTop = container.getBoundingClientRect().top;
+    // ±5px tolerance instead of an exact match — guards against subpixel
+    // layout rounding around the threshold.
+    const isStuck = Math.abs(headerTop - navH) <= 5;
+    const wasStuck = card.classList.contains('is-stuck');
+    card.classList.toggle('is-stuck', isStuck);
+
+    if (CAT_STICKY_DEBUG) {
+      const title = card.querySelector('.cat-title')?.textContent || '(untitled)';
+      console.log(
+        `[cat-sticky] ${title} | headerRect.top=${headerTop.toFixed(1)} containerRect.top=${containerTop.toFixed(1)} ` +
+        `navH(threshold)=${navH.toFixed(1)} |diff|=${Math.abs(headerTop - navH).toFixed(1)} ` +
+        `is-stuck: ${wasStuck} -> ${isStuck}`
+      );
+    }
+  });
+}
+
+let catStickyTicking = false;
+window.addEventListener('scroll', () => {
+  if (catStickyTicking) return;
+  catStickyTicking = true;
+  requestAnimationFrame(() => {
+    updateCatStickyStates();
+    catStickyTicking = false;
+  });
+}, { passive: true });
+
 
 function initListApp() {
 new IntersectionObserver(
@@ -2613,31 +2788,12 @@ new IntersectionObserver(
   { root: root, threshold: 0 }
 ).observe(document.getElementById('sentinel'));
 
-document.getElementById('storeTrigger').onclick = e => {
-  e.stopPropagation();
-  const dd = document.getElementById('storeDropdown');
-  const arr = document.getElementById('storeArr');
-  const trig = document.getElementById('storeTrigger');
-  const isOpen = dd.classList.toggle('open');
-  trig.classList.toggle('open', isOpen);
-};
-
-document.getElementById('starsTrigger').onclick = e => {
-  e.stopPropagation();
-  const dd = document.getElementById('starsDropdown');
-  const trig = document.getElementById('starsTrigger');
-  const isOpen = dd.classList.toggle('open');
-  trig.classList.toggle('open', isOpen);
-};
+setupDropdownToggle(document.getElementById('storeTrigger'), document.getElementById('storeDropdown'));
+setupDropdownToggle(document.getElementById('starsTrigger'), document.getElementById('starsDropdown'));
 
 document.addEventListener('click', e => {
   closePops();
-  if (!e.target.closest('.store-trigger-row')) {
-    document.getElementById('storeDropdown').classList.remove('open');
-    document.getElementById('storeTrigger').classList.remove('open');
-    document.getElementById('starsDropdown').classList.remove('open');
-    document.getElementById('starsTrigger').classList.remove('open');
-  }
+  closeDropdownsOutside(e.target);
 });
 
 renderStoreDropdown();
@@ -2653,6 +2809,9 @@ function setNavHeight() {
   const h = nav.getBoundingClientRect().height;
   document.documentElement.style.setProperty('--nav-h', h + 'px');
   console.log('[sticky] --nav-h set to', h + 'px');
+  // .cat-header sticks at top: var(--nav-h) — re-check stuck states whenever
+  // that offset changes so they stay accurate.
+  updateCatStickyStates();
 }
 // Run after fonts + render settle
 setTimeout(setNavHeight, 100);
