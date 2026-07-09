@@ -1,0 +1,2668 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content">
+<title>אורזות ביחד</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * , *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    font-family: 'Heebo', sans-serif;
+    direction: rtl;
+    color: #3a2a2c;
+    background: #F5EDEB;
+    -webkit-tap-highlight-color: transparent;
+    min-height: 100vh;
+  }
+  html::-webkit-scrollbar { width: 3px; }
+  html::-webkit-scrollbar-thumb { background: rgba(74,124,111,.2); border-radius: 99px; }
+
+  /* App-like fade transition between screens */
+  .screen {
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .screen.screen-visible {
+    opacity: 1;
+  }
+
+
+  #screen1 {
+    background: #F5EDEB;
+    min-height: 100vh;
+  }
+
+  .site-header {
+    background: #C2848C;
+    padding: 1.2rem 2rem;
+    text-align: center;
+  }
+  .site-header h1 { font-size: 1.5rem; font-weight: 800; color: #fff; letter-spacing: .03em; }
+  .site-header p  { font-size: .9rem; color: rgba(255,255,255,.8); margin-top: .3rem; }
+
+  /* Page container — gap only between 3 blocks */
+  .page {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* Container box: main container — holds exactly 2 rows, flush together, rounded as one unit.
+     No aspect-ratio here — sizing is driven entirely by .row's fixed height, which is more
+     predictable across browsers than aspect-ratio math compounding over nested flex boxes. */
+  .container-box {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    border-radius: 18px;
+    overflow: hidden; /* clips both rows to the container's rounded corners */
+  }
+
+  /* Row: image + text, flush against each other, no gap.
+     DOM order is always [image, text]; row-reverse flips which side each lands on.
+     Height scales fluidly with viewport width (clamp) instead of switching to a
+     vertical stack — the zig-zag row layout never changes, only its scale does.
+     The vw value is calibrated so it equals the max at the .page's 900px cap. */
+  .row {
+    display: flex;
+    flex-direction: row;
+    height: clamp(180px, 55.56vw, 500px);
+    gap: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .row-reverse { flex-direction: row-reverse; }
+
+  /* Image cell and text cell — HARD 50/50 split.
+     flex: 0 0 50% (zero grow, zero shrink, fixed 50% basis) instead of flex:1.
+     flex:1 (flex-basis:0%) still runs the browser's content-based sizing algorithm
+     underneath, and long text content can nudge that calculation unevenly even with
+     overflow:hidden. Setting grow:0 and shrink:0 removes that algorithm from the
+     equation entirely — each cell is locked to exactly 50%, full stop, regardless
+     of how much text is inside it. */
+  .image-cell, .text-cell {
+    flex: 0 0 50%;
+    width: 50%;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  /* Image cell — fills completely; ready for a real <img> with object-fit:cover.
+     .ph-inner is the current circular placeholder icon and stays centered (not stretched) —
+     object-fit only affects real <img>/<video> elements, not this decorative div. */
+  .image-cell {
+    background: #D9B0B8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .image-cell img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top; /* crop excess from the bottom — top of the image always meets the row's top edge */
+    display: block;
+  }
+  .ph-inner {
+    width: clamp(40px, 12.44vw, 112px); height: clamp(40px, 12.44vw, 112px);
+    border-radius: 50%;
+    background: rgba(255,255,255,.3);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ph-inner svg {
+    width: clamp(20px, 6.22vw, 56px); height: clamp(20px, 6.22vw, 56px);
+    stroke: rgba(255,255,255,.65);
+    fill: none; stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  /* Text cell — vertically AND horizontally centered.
+     Font-sizes use conservative clamp(min, vw, max) ranges so multi-line copy
+     (headline + sub + from-label + from-txt) reliably fits inside the row's
+     height at every viewport width instead of overflowing/clipping.
+     overflow:hidden + break-word guard against any single long word or
+     unexpectedly long string from breaking the fixed-size layout. */
+  .text-cell {
+    background: #C2848C;
+    padding: 15px;
+    overflow: hidden;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(.3rem, 1vw, .6rem);
+  }
+  .text-cell .headline {
+    font-size: clamp(.85rem, 2vw, 1.2rem); font-weight: 800;
+    color: #fff; line-height: 1.3;
+  }
+  .text-cell .sub {
+    font-size: clamp(.75rem, 1.7vw, 1rem); font-weight: 600;
+    color: rgba(255,255,255,.95);
+    line-height: 1.6;
+  }
+  .text-cell .from-label {
+    font-size: clamp(.65rem, 1.4vw, .85rem); font-weight: 800;
+    color: rgba(255,255,255,.55);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-top: clamp(.2rem, .8vw, .4rem);
+    display: block;
+  }
+  .text-cell .from-txt {
+    font-size: clamp(.7rem, 1.6vw, .95rem); font-weight: 600;
+    color: rgba(255,255,255,.9);
+    line-height: 1.6;
+  }
+  .text-cell .highlight {
+    font-weight: 800;
+    color: #fff;
+  }
+  .text-cell .special-note {
+    margin-top: clamp(.2rem, .9vw, .45rem);
+    padding: clamp(.3rem, .9vw, .5rem) clamp(.4rem, 1.2vw, .7rem);
+    background: rgba(255,255,255,.15);
+    border-radius: 8px;
+    font-size: clamp(.7rem, 1.6vw, .95rem); font-weight: 700;
+    color: #fff; line-height: 1.5;
+  }
+  .text-cell .body {
+    font-size: clamp(.75rem, 1.7vw, 1rem); font-weight: 500;
+    color: rgba(255,255,255,.88); line-height: 1.7;
+  }
+  .text-cell .body .dot,
+  .text-cell .sub .dot,
+  .text-cell .from-txt .dot {
+    color: rgba(255,255,255,.45);
+    margin: 0 6px;
+  }
+
+
+  /* ── AI Hero Section ── */
+  .hero-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: .6rem 1rem;
+    background: #F5EDEB;
+  }
+  /* Scroll-to-shrink card. Width is never touched (stays 100% of .hero-wrap,
+     same horizontal padding at every scroll position) — only `height` is
+     animated, continuously, from JS on every scroll frame (see script below),
+     with the CSS transition here just smoothing the per-frame jumps into one
+     fluid motion instead of a hard snap. Fixed height (not auto/min-height) +
+     overflow:hidden is what keeps this from ever recalculating layout mid-
+     scroll: the card is always exactly the height JS just set, full stop. */
+  .hero-card {
+    border-radius: 18px;
+    background: #fff;
+    border: 2px solid #E8C5CB;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 1.5rem;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(194,132,140,.15);
+    will-change: height;
+    transition: height .3s ease-out, border-radius .3s ease-out, box-shadow .3s ease-out;
+  }
+  /* Reached minimum height — one line only (sub/Line-2 collapses out below).
+     Text and button both stay put (space-between) — button no longer vanishes,
+     it just scales down ~25% in place, per the current spec. */
+  .hero-card.shrunk {
+    height: 80px;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px rgba(194,132,140,.2);
+  }
+  .hero-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start; /* RTL: flex-start = right edge, per spec */
+    text-align: right;
+    gap: .4rem;
+    min-width: 0;
+    transition: gap .3s ease-out;
+  }
+  /* Sparkle icon removed from markup — no CSS needed for it. */
+  .hero-title {
+    position: relative;
+    font-size: clamp(.85rem, 2.2vw, 1.15rem);
+    font-weight: 800;
+    color: #2C2C2A;
+    line-height: 1.4;
+    white-space: nowrap; /* one line always; explicit <br> in .hero-sub is the only allowed break */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .hero-title span { color: #C2848C; }
+  .hero-card.shrunk .hero-title { font-size: .95rem; }
+  .hero-sub {
+    font-size: clamp(.72rem, 1.8vw, .88rem);
+    font-weight: 500; color: #8B6A6D; line-height: 1.5;
+    white-space: nowrap; /* nowrap doesn't suppress an explicit <br> — only prevents unwanted wrap */
+    max-height: 48px;
+    opacity: 1;
+    overflow: hidden;
+    transition: max-height .3s ease-out, opacity .3s ease-out, margin .3s ease-out;
+  }
+  .hero-card.shrunk .hero-sub { max-height: 0; opacity: 0; margin: 0; }
+  /* Button is always visible now — it just scales down ~25% (padding + font-size)
+     in the same .3s step as the card's height, instead of collapsing away. */
+  .hero-btn {
+    display: inline-block;
+    background: #C2848C; color: #fff;
+    font-family: 'Heebo', sans-serif;
+    font-size: 1rem; font-weight: 800;
+    border: none; border-radius: 999px;
+    padding: .75rem 2rem;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(194,132,140,.4);
+    transition: background .15s, transform .12s, padding .3s ease-out, font-size .3s ease-out;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .hero-card.shrunk .hero-btn {
+    padding: .56rem 1.5rem;
+    font-size: .75rem;
+  }
+  .hero-btn:hover { background: #B3757D; transform: translateY(-1px); }
+
+  /* ── Quiz ── */
+  #screen2 { min-height: 100vh; }
+  .quiz-wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .quiz-progress-track {
+    height: 6px;
+    background: rgba(194,132,140,.15);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: .6rem;
+  }
+  .quiz-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: #C2848C;
+    border-radius: 999px;
+    transition: width .35s ease;
+  }
+  .quiz-step-counter {
+    font-size: .78rem;
+    font-weight: 700;
+    color: #8B6A6D;
+    text-align: center;
+    margin-bottom: 1.4rem;
+  }
+
+  .quiz-card {
+    border-radius: 18px;
+    background: #fff;
+    border: 2px solid #E8C5CB;
+    padding: 2rem 1.5rem;
+    box-shadow: 0 4px 24px rgba(194,132,140,.15);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.4rem;
+  }
+
+  .quiz-question {
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #2C2C2A;
+    line-height: 1.5;
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+  }
+
+  .quiz-option {
+    font-family: 'Heebo', sans-serif;
+    font-size: .92rem;
+    font-weight: 600;
+    color: #3a2a2c;
+    background: #F4E0E1;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: .85rem 1rem;
+    cursor: pointer;
+    text-align: center;
+    transition: background .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .quiz-option:hover { background: #E6DCD9; }
+  .quiz-option:active { transform: scale(.98); }
+  .quiz-option.selected {
+    background: #C2848C;
+    color: #fff;
+    border-color: #C2848C;
+  }
+
+  .quiz-nav {
+    display: flex;
+    justify-content: center;
+  }
+  .quiz-back-btn {
+    font-family: 'Heebo', sans-serif;
+    background: none;
+    border: none;
+    color: #8B6A6D;
+    font-size: .85rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: .4rem .8rem;
+  }
+  .quiz-back-btn:hover { color: #C2848C; }
+
+  /* ── Transition popup ── */
+  .transition-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    background: rgba(58,42,44,.45);
+    backdrop-filter: blur(3px);
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 1.5rem;
+  }
+  .transition-overlay.active { display: flex; }
+
+  .transition-card {
+    background: #fff;
+    border-radius: 18px;
+    padding: 2.2rem 1.8rem;
+    max-width: 340px;
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,.2);
+    animation: transitionPop .35s ease;
+  }
+  @keyframes transitionPop {
+    from { opacity: 0; transform: scale(.9); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .transition-icon-wrap {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    background: #F4E0E1;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .transition-icon-wrap svg.heart-ic { width: 28px; height: 28px; stroke: #C2848C; fill: #C2848C; }
+  .transition-sparkle { position: absolute; width: 14px; height: 14px; stroke: #C2848C; fill: none; stroke-width: 2; }
+  .transition-sparkle.s1 { top: -4px; left: -4px; }
+  .transition-sparkle.s2 { bottom: -2px; right: -6px; width: 10px; height: 10px; }
+  .transition-text {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #2C2C2A;
+    line-height: 1.5;
+  }
+
+
+  @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;900&display=swap');
+
+  /* html/body base rules now live in the shared global reset below */
+
+  .list-screen-shell {
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    /* iOS safe area support */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #E6DCD9;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    background: #E6DCD9;
+    position: relative;
+    /* overflow-y MUST be absent/visible for position:sticky to work on children */
+  }
+  /* style the viewport scrollbar instead */
+  html::-webkit-scrollbar { width: 3px; }
+  html::-webkit-scrollbar-thumb { background: rgba(74,124,111,.2); border-radius: 99px; }
+
+  .top {
+    padding: 1rem 1rem 0;
+  }
+
+  /* progress card */
+  .prog-card {
+    background: #D9B0B8;
+    border-radius: 14px;
+    padding: .6rem 1.1rem .65rem;
+    margin-bottom: .4rem;
+  }
+  .prog-title { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: .4rem; text-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .prog-bar { height: 7px; background: rgba(255,255,255,.32); border-radius: 99px; overflow: hidden; margin-bottom: 3px; }
+  .prog-fill { height: 100%; width: 0%; background: #8FA67A; border-radius: 99px; transition: width .5s ease; }
+  .prog-pct { font-size: 11px; font-weight: 600; color: #fff; direction: ltr; text-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+  /* sticky nav — viewport is now the scroll container */
+  .nav-sentinel { height: 1px; }
+  .nav {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: #E6DCD9; /* always opaque — prevents scroll-through bleed */
+    transition: box-shadow .2s ease;
+  }
+  .nav.stuck {
+    background: rgba(230,220,217,.98);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px rgba(0,0,0,.09);
+  }
+
+  /* category circle bar */
+  .cat-bar {
+    display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; /* Firefox: hide scrollbar */
+    padding: .65rem .5rem .45rem;
+    justify-content: flex-start; /* was space-between — predictable overflow so the last icon can peek/cut off */
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    scroll-snap-type: x mandatory;
+  }
+  .cat-bar::-webkit-scrollbar { display: none; } /* Chrome/Safari: hide scrollbar */
+
+  button.cat-circle {
+    all: unset;
+    display: flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px;   /* was 38px — +20% */
+    min-width: 46px;
+    border-radius: 50%;
+    background: #F2C462;
+    box-shadow: 0 2px 7px rgba(242,196,98,.5);
+    cursor: pointer;
+    color: #fff;
+    flex-shrink: 0;
+    scroll-snap-align: center;
+    transition: width .18s ease, height .18s ease, box-shadow .18s ease;
+  }
+  button.cat-circle svg { width: 22px; height: 22px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } /* was 18px — +20% */
+  button.cat-circle.active {
+    width: 55px; height: 55px; min-width: 55px; /* was 46px — scaled proportionally */
+    box-shadow: 0 3px 12px rgba(242,196,98,.7);
+  }
+  button.cat-circle.active svg { width: 26px; height: 26px; } /* was 22px — +20% */
+
+  .nav.stuck .cat-bar { padding-top: .4rem; padding-bottom: .3rem; }
+
+  /* store dropdown trigger */
+  .store-trigger-row { padding: 0 1rem .3rem; display: flex; align-items: center; gap: 14px; }
+  .store-trigger-anchor { position: relative; display: inline-block; }
+  .store-trigger {
+    all: unset;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: 'Heebo', sans-serif;
+    font-size: 12px; font-weight: 500; color: #5F5E5A;
+    cursor: pointer; padding: 3px 2px;
+  }
+  .store-trigger svg { width: 12px; height: 12px; stroke: #5F5E5A; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+  .store-trigger.open svg { transform: rotate(180deg); }
+
+  /* stars dropdown trigger (separate, beside store trigger) */
+  .stars-trigger-anchor { position: relative; display: inline-block; }
+  .stars-trigger {
+    all: unset;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-family: 'Heebo', sans-serif;
+    font-size: 12px; font-weight: 500; color: #B8863F;
+    cursor: pointer; padding: 3px 2px;
+  }
+  .stars-trigger svg.star-ic { width: 12px; height: 12px; stroke: #F2A36F; fill: none; stroke-width: 2; flex-shrink: 0; }
+  .stars-trigger svg.arr-ic { width: 12px; height: 12px; stroke: #B8863F; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+  .stars-trigger.open svg.arr-ic { transform: rotate(180deg); }
+
+  .stars-dropdown {
+    display: none;
+    position: absolute; right: 0; top: calc(100% + 6px);
+    background: #243A54; border-radius: 12px;
+    border: 0.5px solid rgba(74,124,111,.35);
+    box-shadow: 0 4px 16px rgba(0,0,0,.13);
+    padding: .65rem .9rem; z-index: 200; width: 230px;
+    font-size: 12.5px; color: #fff; line-height: 1.6; text-align: right;
+  }
+  .stars-dropdown.open { display: block; }
+
+  .store-dropdown {
+    display: none;
+    position: absolute; right: 0; top: calc(100% + 6px);
+    background: #fff; border-radius: 12px;
+    border: 0.5px solid rgba(74,124,111,.35);
+    box-shadow: 0 4px 16px rgba(0,0,0,.13);
+    padding: 6px; z-index: 200; width: 175px;
+    text-align: right;
+  }
+  .store-dropdown.open { display: block; }
+  .store-opt-list { display: flex; flex-direction: column; }
+  .store-opt {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 8px; border-radius: 8px; cursor: pointer;
+    font-size: 12.5px; color: #444; transition: background .15s ease;
+  }
+  .store-opt:not(:last-child) { border-bottom: 0.5px solid #F0EDE8; }
+  .store-opt:hover { background: #FAF7F0; }
+  .store-opt.picked { background: #C2848C; color: #fff; font-weight: 600; }
+  .store-opt.picked:not(:last-child) { border-bottom-color: rgba(255,255,255,.25); }
+  .store-opt .so-cb {
+    width: 16px; height: 16px; min-width: 16px; border-radius: 4px;
+    border: 1.5px solid #D8D4CC; display: flex; align-items: center; justify-content: center;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .store-opt.picked .so-cb { background: #fff; border-color: #fff; }
+  .store-opt.picked .so-cb::after { content: '✓'; font-size: 9px; color: #C2848C; font-weight: 700; }
+
+  /* selected-store tags */
+  .store-tags { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 1rem .35rem; }
+  .store-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 500;
+    padding: 3px 7px 3px 5px;
+    border-radius: 9999px;
+    background: #F3DCE3; color: #A2425F;
+  }
+  .store-tag.active-tag { background: #C2848C; color: #fff; }
+  .store-tag button {
+    all: unset; cursor: pointer; font-size: 11px; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    width: 13px; height: 13px; border-radius: 50%;
+    color: inherit; opacity: .75;
+  }
+  .store-tag button:hover { opacity: 1; }
+
+  /* category card — overflow:visible is REQUIRED for position:sticky on cat-header child */
+  .list-area { padding: .35rem 1rem 2rem; display: flex; flex-direction: column; gap: .6rem; }
+
+  .cat-card { border-radius: 18px; overflow: visible; background: transparent; }
+
+  .cat-header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: #D9B0B8; padding: .55rem .8rem;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 90px; /* fallback */
+    top: var(--nav-h, 90px);
+    z-index: 20;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 2px 8px rgba(0,0,0,.10);
+  }
+  .cat-title { font-size: 13px; font-weight: 700; color: #fff; }
+  .cat-icons { display: flex; align-items: center; gap: 6px; }
+  button.cat-icon-btn {
+    all: unset;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.55);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  button.cat-icon-btn svg { width: 11px; height: 11px; stroke: #B8717C; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* product grid gets the background + bottom radius (moved from cat-card) */
+  .product-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+    gap: 9px;
+    padding: .7rem .7rem .75rem;
+    background: #C2848C;
+    border-radius: 0 0 18px 18px;
+  }
+
+  /* ── Product card internal layout ─────────────────
+     Bottom-anchored structure (fixed from bottom, image fills rest):
+     [image: flex:1] → [name: fixed 30px] → [badges: fixed]
+  ───────────────────────────────────────────────── */
+  .product-card {
+    background: #F4E0E1;
+    border-radius: 13px;
+    padding: .45rem .4rem .5rem;
+    position: relative;
+    display: flex; flex-direction: column; align-items: center;
+    height: 166px;
+    z-index: 1;
+  }
+
+  /* pc-scroll wraps img + name; takes all space above badges */
+  .pc-scroll {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: flex-start;
+  }
+
+  /* Image grows to fill ALL remaining space above the fixed name row */
+  .pc-img {
+    width: 100%;
+    flex: 1 1 auto;   /* ← key change: fills remaining space */
+    min-height: 0;
+    background: rgba(255,255,255,.55);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 5px;
+  }
+  .pc-img svg { width: 24px; height: 24px; stroke: #D9B0B8; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Name: fixed height, always at same Y position above badges */
+  .pc-name {
+    font-size: 11px; font-weight: 700; color: #2C2C2A;
+    text-align: center; line-height: 1.25;
+    width: 100%;
+    height: 30px;
+    padding: 0 2px;
+    margin-bottom: 4px;
+    flex-shrink: 0;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .pc-check {
+    position: absolute; top: -7px; right: -7px;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; border: 1.5px solid #F4E0E1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 5;
+    transition: background .18s ease, border-color .18s ease;
+  }
+  .pc-check svg { width: 13px; height: 13px; stroke: #D9B0B8; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: stroke .18s ease; }
+  .pc-check.on { background: #8FA67A; border-color: #8FA67A; }
+  .pc-check.on svg { stroke: #fff; }
+
+  .pc-scroll-on {
+    overflow-y: auto;
+    justify-content: flex-start;
+    scrollbar-width: thin;
+    scrollbar-color: #C2848C transparent;
+  }
+  .pc-scroll-on::-webkit-scrollbar { width: 4px; }
+  .pc-scroll-on::-webkit-scrollbar-track { background: transparent; }
+  .pc-scroll-on::-webkit-scrollbar-thumb { background: #C2848C; border-radius: 99px; }
+  .pc-scroll-on::-webkit-scrollbar-thumb:hover { background: #B8717C; }
+  .pc-qty-badge {
+    display: inline-block;
+    background: #C2848C;
+    color: #fff;
+    font-size: 9.5px; font-weight: 800;
+    border-radius: 5px;
+    padding: 1px 4px;
+    margin-left: 3px;
+    vertical-align: middle;
+    line-height: 1.4;
+    flex-shrink: 0;
+  }
+  .pc-qty-sep {
+    color: #C2848C; opacity: .5; font-weight: 400; margin: 0 1px;
+  }
+  .pc-scroll-on .pc-name { display: block; -webkit-line-clamp: unset; overflow: visible; height: auto; margin-bottom: 0; flex-shrink: 0; }
+  .pc-name.done { opacity: .45; text-decoration: line-through; }
+
+  .pc-badges { display: flex; flex-direction: column; gap: 3px; width: 100%; flex-shrink: 0; margin-top: 4px; }
+
+  .store-pill {
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+    background: #fff; border-radius: 9999px;
+    padding: 3px 8px;
+    font-size: 10px; font-weight: 500;
+    color: #444;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .store-pill svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+  .store-pill.link { color: #2855A8; }
+  .store-pill.link span.pill-text { text-decoration: underline; }
+
+  .empty { font-size: 12px; color: rgba(255,255,255,.7); text-align: center; padding: .8rem 0; }
+
+  /* ── Phone Modal ─────────────────────────────── */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 200;
+    background: rgba(0,0,0,.45); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center;
+  }
+  .modal-overlay.on { display: flex; }
+  .modal-box {
+    background: #FFF8F5; border-radius: 22px;
+    padding: 1.5rem 1.1rem 1.2rem;
+    width: min(92vw, 360px);
+    box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    display: flex; flex-direction: column; gap: .85rem;
+    position: relative;
+  }
+  .modal-close {
+    all: unset; position: absolute; top: .85rem; right: .9rem;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(194,132,140,.15);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px; color: #C2848C;
+  }
+  .modal-close:hover { background: rgba(194,132,140,.28); }
+  .modal-title {
+    font-size: 14px; font-weight: 700; color: #2C2C2A;
+    text-align: center; line-height: 1.6;
+    width: 100%;
+    padding: 0 .2rem;
+  }
+  .modal-input {
+    all: unset; direction: ltr; text-align: left;
+    width: 100%; border: 1.5px solid #E0C8CC;
+    border-radius: 11px; padding: .55rem .75rem;
+    font-size: 15px; font-family: 'Heebo', sans-serif;
+    background: #fff; color: #2C2C2A;
+    box-sizing: border-box;
+  }
+  .modal-input:focus { border-color: #C2848C; }
+  .modal-input.valid   { background: #E8F5E9; border-color: #66BB6A; }
+  .modal-input.invalid { background: #FDECEA; border-color: #EF9A9A; }
+  .modal-save-btn {
+    all: unset; width: 60%; text-align: center;
+    background: #C2848C; color: #fff;
+    border-radius: 11px; padding: .65rem;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; display: block;
+    margin: 0 auto;
+  }
+  .modal-save-btn:hover:not(:disabled) { background: #B3757D; }
+  .modal-save-btn:disabled { background: #D9B0B8; cursor: default; opacity: .6; }
+
+  /* ── Edit Mode ────────────────────────────────── */
+  .cat-card.edit-mode .cat-header { background: #B3757D; border-radius: 18px 18px 0 0; }
+  button.cat-icon-btn.edit-active { background: rgba(255,255,255,.88); }
+  button.cat-icon-btn.edit-active svg { stroke: #C2848C; }
+
+  /* Card flight animation — driven by JS transform */
+  .pc-deleting {
+    transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out !important;
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  /* recycling icon pulse when item deleted */
+  @keyframes recyclePulse {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.4) rotate(25deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  .recycle-pulse { animation: recyclePulse 0.45s ease; }
+
+  /* larger recycle icon in header for clear visual target */
+  .cat-icon-btn[aria-label="מחק"] svg { width: 18px; height: 18px; }
+
+  .pc-trash {
+    position: absolute; top: 5px; left: 5px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: #C2848C;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 5;
+    box-shadow: 0 1px 4px rgba(0,0,0,.18);
+  }
+  .pc-trash svg { width: 11px; height: 11px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .qty-stepper {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; flex-shrink: 0; margin-top: 2px;
+  }
+  .qty-btn {
+    all: unset;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #C2848C; color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    line-height: 1;
+  }
+  .qty-btn:disabled { background: rgba(194,132,140,.3); cursor: default; }
+  .qty-val { font-size: 12px; font-weight: 700; color: #2C2C2A; min-width: 18px; text-align: center; }
+
+  /* ── Recycle Bin Overlay ─────────────────────── */
+  .recycle-overlay {
+    display: none; position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,.5); backdrop-filter: blur(2px);
+    align-items: flex-end; justify-content: center;
+  }
+  .recycle-overlay.on { display: flex; }
+
+  .recycle-panel {
+    background: #F4E0E1;
+    border-radius: 22px 22px 0 0;
+    padding: 1rem 1rem 1.5rem;
+    width: 100%; max-width: 480px;
+    max-height: 70vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: .75rem;
+    position: relative;
+  }
+  .recycle-panel-title {
+    font-size: 15px; font-weight: 800; color: #2C2C2A;
+    text-align: center; padding-bottom: .3rem;
+    border-bottom: 1.5px solid rgba(194,132,140,.25);
+  }
+  .recycle-close {
+    all: unset; position: absolute; top: .9rem; right: .9rem;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(194,132,140,.18);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px; color: #C2848C;
+  }
+  .recycle-close:hover { background: rgba(194,132,140,.32); }
+
+  .recycle-item {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: .6rem;
+    background: #fff;
+    border-radius: 12px;
+    padding: .55rem .75rem;
+    filter: grayscale(80%);
+    opacity: 0.65;
+    transition: opacity .2s, filter .2s;
+  }
+  .recycle-item:hover { opacity: 0.85; filter: grayscale(40%); }
+  .recycle-item-name { font-size: 12.5px; font-weight: 700; color: #2C2C2A; flex: 1; }
+  .recycle-item-qty {
+    font-size: 11px; font-weight: 800; color: #fff;
+    background: #C2848C; border-radius: 5px; padding: 1px 5px;
+    flex-shrink: 0;
+  }
+  .recycle-restore-btn {
+    all: unset;
+    background: #C2848C; color: #fff;
+    font-size: 11px; font-weight: 700;
+    border-radius: 8px; padding: .35rem .7rem;
+    cursor: pointer; flex-shrink: 0;
+    transition: background .15s;
+  }
+  .recycle-restore-btn:hover { background: #B3757D; }
+  .recycle-empty {
+    text-align: center; color: #C2848C; font-size: 13px;
+    padding: 1.5rem 0; opacity: .7;
+  }
+
+  /* ghost card flying back on restore */
+  .restore-ghost {
+    position: fixed; z-index: 500;
+    pointer-events: none;
+    background: #F4E0E1; border-radius: 13px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #2C2C2A;
+    box-shadow: 0 4px 18px rgba(0,0,0,.2);
+    transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+    opacity: 1;
+  }
+
+  /* ── Add Item Modal ──────────────────────────── */
+  .add-modal-overlay {
+    display: none; position: fixed; inset: 0; z-index: 300;
+    background: rgba(0,0,0,.45); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center;
+  }
+  .add-modal-overlay.on { display: flex; }
+  .add-modal-box {
+    background: #FFF8F5; border-radius: 22px;
+    padding: 1.5rem 1.2rem 1.3rem;
+    width: min(92vw, 360px);
+    box-shadow: 0 8px 32px rgba(0,0,0,.18);
+    display: flex; flex-direction: column; gap: .75rem;
+    position: relative;
+  }
+  .add-modal-close {
+    all: unset; position: absolute; top: .85rem; right: .9rem;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(194,132,140,.15);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-size: 14px; color: #C2848C;
+  }
+  .add-modal-close:hover { background: rgba(194,132,140,.3); }
+  .add-modal-title {
+    font-size: 15px; font-weight: 800; color: #2C2C2A;
+    text-align: center; padding-left: 1.5rem;
+  }
+  .add-modal-label {
+    font-size: 11.5px; font-weight: 700; color: #8B6A6D;
+    margin-bottom: 2px;
+  }
+  .add-modal-input, .add-modal-select {
+    all: unset;
+    width: 100%; box-sizing: border-box;
+    border: 1.5px solid #E0C8CC; border-radius: 11px;
+    padding: .5rem .75rem;
+    font-size: 14px; font-family: 'Heebo', sans-serif;
+    background: #fff; color: #2C2C2A; direction: rtl;
+  }
+  .add-modal-input:focus, .add-modal-select:focus { border-color: #C2848C; }
+  .add-modal-input.valid { border-color: #66BB6A; background: #F1FBF2; }
+  .add-modal-qty { width: 90px; text-align: center; }
+  .add-modal-row { display: flex; gap: .5rem; align-items: flex-end; }
+  .add-modal-row > div { flex: 1; }
+  .add-submit-btn {
+    all: unset; width: 100%; text-align: center;
+    background: #C2848C; color: #fff;
+    border-radius: 11px; padding: .65rem;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer; display: block; margin-top: .2rem;
+  }
+  .add-submit-btn:hover:not(:disabled) { background: #B3757D; }
+  .add-submit-btn:disabled { background: #D9B0B8; cursor: default; opacity: .6; }
+
+  /* New card entrance animation */
+  @keyframes cardEnter {
+    from { transform: scale(0.75) translateY(12px); opacity: 0; }
+    to   { transform: scale(1)    translateY(0);    opacity: 1; }
+  }
+  .pc-entering { animation: cardEnter 0.35s cubic-bezier(.34,1.56,.64,1) both; }
+
+  /* User-added card: no image space — name centered in available area */
+  .pc-scroll.no-img { justify-content: center; }
+
+  .add-submit-btn {
+    all: unset; display: block;
+    width: 60%; margin: .2rem auto 0;
+    text-align: center;
+    background: #C2848C; color: #fff;
+    border-radius: 11px; padding: .65rem;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer;
+  }
+  .add-submit-btn:hover:not(:disabled) { background: #B3757D; }
+  .add-submit-btn:disabled { background: #D9B0B8; cursor: default; opacity: .6; }
+
+  /* ── profile header block */
+  .profile-block {
+    background: #C2848C;
+    display: flex;
+    align-items: stretch;   /* image stretches full height */
+    padding: 0;             /* full bleed — no padding on block level */
+    border-radius: 0 0 20px 20px;
+    overflow: hidden;       /* clips image corners to match block radius automatically */
+    min-height: 88px;
+  }
+  .profile-img {
+    flex-shrink: 0;
+    width: 82px;
+    order: 1;               /* first in RTL flow = physical RIGHT side */
+    background: rgba(255,255,255,.28);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: background .15s ease;
+  }
+  .profile-img:hover { background: rgba(255,255,255,.4); }
+  .profile-img:active { background: rgba(255,255,255,.5); }
+  .profile-img img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    display: block;
+  }
+  .profile-img svg { width: 30px; height: 30px; stroke: #fff; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+  .profile-text {
+    flex: 1;
+    order: 2;               /* second in RTL flow = physical LEFT side */
+    padding: .9rem .6rem .9rem 1rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .55rem;
+  }
+  .profile-line {
+    color: #fff; font-size: 13px; font-weight: 700;
+    text-align: center; line-height: 1.4;
+  }
+  .profile-edit-btn {
+    all: unset;
+    color: #fff; font-size: 12px; font-weight: 600;
+    border: 1.4px solid rgba(255,255,255,.65);
+    border-radius: 9999px;
+    padding: .42rem 1.1rem;
+    cursor: pointer;
+    text-align: center;
+  }
+  .profile-edit-btn:hover { background: rgba(255,255,255,.12); }
+
+  @media (max-width: 360px) {
+    .profile-img { width: 68px; }
+    .profile-line { font-size: 12px; }
+    .cat-bar { gap: 8px; padding-left: .35rem; padding-right: .35rem; }
+    button.cat-circle { width: 40px; height: 40px; min-width: 40px; }
+    button.cat-circle svg { width: 19px; height: 19px; }
+    button.cat-circle.active { width: 48px; height: 48px; min-width: 48px; }
+    button.cat-circle.active svg { width: 23px; height: 23px; }
+    .cat-title { font-size: 12.5px; }
+    .product-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+    .pc-name { font-size: 11px; }
+  }
+
+</style>
+</head>
+<body>
+
+<!-- ============ SCREEN 1 : עמוד הבית ============ -->
+<div id="screen1" class="screen screen-visible" style="display:block">
+<header class="site-header">
+  <h1>אורזות ביחד</h1>
+  <p>כל מה שאתן צריכות לדעת לגיוס</p>
+</header>
+
+<main class="page" id="homeContent">
+
+  <!-- AI Hero — sticky, compacts on scroll -->
+  <div class="hero-wrap">
+    <div class="hero-card" id="heroCard">
+      <div class="hero-text">
+        <div class="hero-title" id="heroTitle">
+          <span class="title-full" id="heroTitleFull">רוצה להכין את<br>ה-רשימה<br>ה-מושלמת?</span>
+          <span class="title-compact" id="heroTitleCompact" style="display:none">רוצה שנתחיל?</span>
+        </div>
+        <div class="hero-sub" id="heroSub">תעני על כמה שאלות<br>וניצור רשימה שמושלמת לך</div>
+      </div>
+      <button class="hero-btn" id="startQuizBtn">צרי לי רשימה חכמה</button>
+    </div>
+  </div>
+
+  <!-- CONTAINER 2 -->
+  <div class="container-box">
+    <!-- שורה 3: תמונה ימין | טקסט שמאל (row) -->
+    <div class="row">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/3.png" alt="טיפוח — מה קריטי לצבא?">
+      </div>
+      <div class="text-cell">
+        <div class="headline">טיפוח — מה קריטי לצבא?</div>
+        <div class="sub"><span class="highlight">לורד שחור</span> לסימון ציוד <span class="dot">·</span> <span class="highlight">כיסוי</span> למברשת שיניים <span class="dot">·</span> <span class="highlight">מוס נדיר לקוקו לשיער</span> של syoss <span class="dot">·</span> <span class="highlight">מברשת לשוונצים</span> לקוקו מושלם <span class="dot">·</span> <span class="highlight">בושם מיני</span> לרענון</div>
+      </div>
+    </div>
+    <!-- שורה 4: תמונה שמאל | טקסט ימין (row-reverse) -->
+    <div class="row row-reverse">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/4.png" alt="כמה חולצות אתן צריכות?">
+      </div>
+      <div class="text-cell">
+        <div class="headline">כמה חולצות אתן צריכות?</div>
+        <div class="sub">2 חולצות קצרות לבנות <span class="dot">·</span> 8 חולצות קצרות ירוקות (דרייפיט חובה!)</div>
+        <div class="special-note">דגש ללוחמות: אל תקנו יותר מ-5 ירוקות — השאר פשוט ישבו בארון</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTAINER 1 -->
+  <div class="container-box">
+    <!-- שורה 1: תמונה שמאל | טקסט ימין (row-reverse) -->
+    <div class="row row-reverse">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/1.jpeg" alt="המלצה לבגדי ספורט נדירים!">
+      </div>
+      <div class="text-cell">
+        <div class="headline">המלצה לבגדי ספורט נדירים!</div>
+        <div class="sub">מכנס ארוך  <span class="dot">·</span>  חולצה קצרה (לא גופייה)</div>
+        <span class="from-label">מאיפה?</span>
+        <div class="from-txt">חולצות צמודות מ-H&amp;M ממחלקת ספורט  <span class="dot">·</span>  ג׳קט ריץ׳ץ׳ צמוד מ-Oysho  <span class="dot">·</span>  גרביים עם הנחות כוכבים מ-Foot Locker</div>
+      </div>
+    </div>
+    <!-- שורה 2: תמונה ימין | טקסט שמאל (row) -->
+    <div class="row">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/2.jpeg" alt="פיג׳מה — מה לובשות?">
+      </div>
+      <div class="text-cell">
+        <div class="headline">פיג׳מה — מה לובשות?</div>
+        <div class="sub">חובה מכנס ארוך  <span class="dot">·</span>  חולצה שהיא לא גופייה</div>
+        <span class="from-label">מאיפה?</span>
+        <div class="from-txt">פיג׳מות מ-<span class="highlight">פוקס</span> — יש להם בייסיקים נדירים, אתן תופתעו לטובה  <span class="dot">·</span>  או מ-<span class="highlight">דלתא</span> שאפשר לקנות עם הכוכבים שלכן מצהלללל</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTAINER 3 -->
+  <div class="container-box">
+    <!-- שורה 5: תמונה ימין | טקסט שמאל (row) -->
+    <div class="row">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/5.png" alt="מזוודה או תיק גב?">
+      </div>
+      <div class="text-cell">
+        <div class="headline">מזוודה או תיק גב?</div>
+        <div class="sub"><span class="highlight">מזוודה!!!</span></div>
+        <div class="from-txt">זה לא פדיחות — כולן מגיעות איתה <span class="dot">·</span> יש לכן המון מה לסחוב (שמיכה, כרית ועוד)</div>
+      </div>
+    </div>
+    <!-- שורה 6: תמונה שמאל | טקסט ימין (row-reverse) -->
+    <div class="row row-reverse">
+      <div class="image-cell">
+        <img src="images/תמונות מסך בית/6.png" alt="מה לא לקנות מהסיירת?">
+      </div>
+      <div class="text-cell">
+        <div class="headline">מה לא לקנות מהסיירת?</div>
+        <div class="sub">יותר מ-2 חולצות לבנות <span class="dot">·</span> מנעולים לשמירת חפצים <span class="dot">·</span> אסלוניות <span class="dot">·</span> יותר מ2 גלח"צים</div>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<!-- ============ SCREEN 2 : השאלון (מוסתר כברירת מחדל) ============ -->
+<div id="screen2" class="screen" style="display:none">
+<!-- QUIZ — hidden until "צרי רשימה חכמה עכשיו" is clicked -->
+  <div class="quiz-wrap" id="quizWrap">
+    <div class="quiz-progress-track">
+      <div class="quiz-progress-fill" id="quizProgressFill"></div>
+    </div>
+    <div class="quiz-step-counter" id="quizStepCounter">שאלה 1 מתוך 4</div>
+    <div class="quiz-card">
+      <div class="quiz-question" id="quizQuestion"></div>
+      <div class="quiz-options" id="quizOptions"></div>
+      <div class="quiz-nav">
+        <button class="quiz-back-btn" id="quizBackBtn" style="display:none;">חזרה לשאלה הקודמת</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SCREEN 3 : מסך הרשימה (מוסתר כברירת מחדל) ============ -->
+<div id="screen3" class="screen" style="display:none">
+  <div class="list-screen-shell">
+<div class="app" id="root">
+  <div class="profile-block">
+    <button class="profile-img" id="goHomeBtn" type="button" aria-label="חזרה לדף הבית">
+      <svg viewBox="0 0 24 24"><path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9a1 1 0 0 0 1 1H9a1 1 0 0 0 1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4a1 1 0 0 0 1 1h2.5a1 1 0 0 0 1-1v-9"/></svg>
+    </button>
+    <div class="profile-text">
+      <div class="profile-line">חיילת &nbsp;•&nbsp; גיוס קיץ &nbsp;•&nbsp; יותר מחודש</div>
+      <button class="profile-edit-btn" id="profileEditBtn" type="button">לשינוי הפרטים לחצי</button>
+    </div>
+  </div>
+
+  <div class="top">
+    <div class="prog-card">
+      <div class="prog-title">🎒 התקדמות אריזת התיק שלך</div>
+      <div class="prog-bar"><div class="prog-fill" id="pf"></div></div>
+      <div class="prog-pct" id="pp">0%</div>
+    </div>
+  </div>
+
+  <div class="nav-sentinel" id="sentinel"></div>
+  <div class="nav" id="nav">
+    <div class="cat-bar" id="catBar"></div>
+    <div class="store-trigger-row">
+      <div class="store-trigger-anchor">
+        <button class="store-trigger" id="storeTrigger">
+          <span id="storeTriggerLbl">כל החנויות</span>
+          <svg id="storeArr" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="store-dropdown" id="storeDropdown"></div>
+      </div>
+      <div class="stars-trigger-anchor">
+        <button class="stars-trigger" id="starsTrigger">
+          <svg class="star-ic" viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.6 1.4 6.8L12 17l-6.1 3.5 1.4-6.8-5.1-4.6 6.9-.8z"/></svg>
+          <span>איך הכוכבים עובדים?</span>
+          <svg class="arr-ic" id="starsArr" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="stars-dropdown" id="starsDropdown">
+          כ-14 ימים לפני הגיוס, יחכו לך <strong>215 כוכבים</strong> – כסף וירטואלי!<br><br>
+          את הכוכבים תוכלי לממש ברשתות מובילות:<br>
+          <span style="line-height:2">ריקושט &bull; הסיירת &bull; דלתא &bull; פוט-לוקר &bull; נייקי &bull; אדידס &bull; אינטימה</span><br>
+          ועוד מגוון חנויות שמתעדכנות באתר "כוורת".<br><br>
+          ועוד משהו שווה: מלבד השימוש בכוכבים כאמצעי תשלום, בחנויות אלו מחכות לך <strong>מבצעים והנחות בלעדיות</strong>.
+        </div>
+      </div>
+    </div>
+    <div class="store-tags" id="storeTags"></div>
+  </div>
+
+  <div class="list-area" id="list-area"></div>
+</div>
+
+<!-- Add Item Modal -->
+<div class="add-modal-overlay" id="addItemModal">
+  <div class="add-modal-box">
+    <button class="add-modal-close" id="addModalClose">✕</button>
+    <div class="add-modal-title">איזה מוצר תרצי להוסיף?</div>
+    <div>
+      <div class="add-modal-label">שם המוצר *</div>
+      <input class="add-modal-input" id="addItemName" type="text" placeholder="לדוגמה: מטרייה, ספר..." maxlength="50" />
+    </div>
+    <div class="add-modal-row">
+      <div>
+        <div class="add-modal-label">כמות</div>
+        <input class="add-modal-input add-modal-qty" id="addItemQty" type="number" min="1" max="99" placeholder="1" />
+      </div>
+      <div>
+        <div class="add-modal-label">מקום רכישה</div>
+        <select class="add-modal-select" id="addItemStore">
+          <option value="">לא מצוין</option>
+          <option value="stars">ריקושט / סיירת</option>
+          <option value="fashion">דלתא</option>
+          <option value="pharm">פארם</option>
+          <option value="online">אליאקספרס</option>
+          <option value="must">חובה</option>
+        </select>
+      </div>
+    </div>
+    <button class="add-submit-btn" id="addSubmitBtn" disabled>הוסף לרשימה ✓</button>
+  </div>
+</div>
+<div class="recycle-overlay" id="recycleOverlay">
+  <div class="recycle-panel" id="recyclePanel">
+    <button class="recycle-close" id="recycleClose">✕</button>
+    <div class="recycle-panel-title">♻️ פח מחזור</div>
+    <div id="recycleBinList"></div>
+  </div>
+</div>
+
+<!-- Phone Modal -->
+<div class="modal-overlay" id="phoneModal">
+  <div class="modal-box">
+    <button class="modal-close" id="phoneModalClose">✕</button>
+    <div class="modal-title">היוש, כדי לשמור את הרשימה הנדירה הזו נצטרך את הטלפון שלך</div>
+    <input class="modal-input" id="phoneInput" type="tel" placeholder="0500000000" maxlength="10" />
+    <button class="modal-save-btn" id="phoneModalSave" disabled>שמירה ✓</button>
+  </div>
+</div>
+  </div>
+</div>
+
+<!-- Transition popup — appears briefly between the quiz and the list -->
+<!-- Transition popup -->
+<div class="transition-overlay" id="transitionOverlay">
+  <div class="transition-card">
+    <div class="transition-icon-wrap">
+      <svg class="heart-ic" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-10-9.2C.4 8.6 2 5 5.4 5c2 0 3.4 1.2 4.6 3 1.2-1.8 2.6-3 4.6-3 3.4 0 5 3.6 3.4 6.8-2.5 4.6-10 9.2-10 9.2z"/></svg>
+      <svg class="transition-sparkle s1" viewBox="0 0 24 24"><path d="M12 2l1.2 4.8L18 8l-4.8 1.2L12 14l-1.2-4.8L6 8l4.8-1.2z"/></svg>
+      <svg class="transition-sparkle s2" viewBox="0 0 24 24"><path d="M12 2l1.2 4.8L18 8l-4.8 1.2L12 14l-1.2-4.8L6 8l4.8-1.2z"/></svg>
+    </div>
+    <div class="transition-text">סימנו, ועכשיו לרשימה המושלמת</div>
+  </div>
+</div>
+
+<script>
+
+  // Hero card scroll-to-shrink. Height is set directly from scrollY on every
+  // scroll frame (rAF-throttled) — continuous, not a threshold snap — so it
+  // starts shrinking on the very first scroll pixel. The CSS `transition:
+  // height .3s ease-out` on .hero-card smooths the per-frame steps into one
+  // fluid motion. Once the card reaches its minimum height, .shrunk toggles
+  // once (with a bit of hysteresis so hovering right at that scroll position
+  // can't flicker it back and forth), which collapses the sparkle/sub/button
+  // and crossfades the title text — all driven by that same single toggle,
+  // so everything changes in the same instant.
+  const heroCard = document.getElementById('heroCard');
+  const heroTitleFullEl = document.getElementById('heroTitleFull');
+  const heroTitleCompactEl = document.getElementById('heroTitleCompact');
+  const HERO_HEIGHT_MAX = 150;
+  const HERO_HEIGHT_MIN = 80;
+  const HERO_SHRINK_RANGE = 120; // scroll px over which the shrink completes
+  const HERO_SHRINK_HYSTERESIS = 16; // px of slack before un-shrinking
+
+  let heroIsShrunk = false;
+
+  function crossfadeHeroTitle(showCompact) {
+    const outEl = showCompact ? heroTitleFullEl : heroTitleCompactEl;
+    const inEl = showCompact ? heroTitleCompactEl : heroTitleFullEl;
+    outEl.style.transition = 'opacity .15s ease-out';
+    outEl.style.opacity = '0';
+    setTimeout(() => {
+      outEl.style.display = 'none';
+      inEl.style.display = '';
+      inEl.style.opacity = '0';
+      inEl.style.transition = 'opacity .15s ease-out';
+      requestAnimationFrame(() => { inEl.style.opacity = '1'; });
+    }, 150);
+  }
+
+  function updateHeroHeight() {
+    const y = window.scrollY;
+    const clampedY = Math.min(Math.max(y, 0), HERO_SHRINK_RANGE);
+    const t = clampedY / HERO_SHRINK_RANGE;
+    const height = HERO_HEIGHT_MAX - t * (HERO_HEIGHT_MAX - HERO_HEIGHT_MIN);
+    heroCard.style.height = height.toFixed(1) + 'px';
+
+    const shouldBeShrunk = heroIsShrunk
+      ? y > HERO_SHRINK_RANGE - HERO_SHRINK_HYSTERESIS
+      : y >= HERO_SHRINK_RANGE;
+    if (shouldBeShrunk !== heroIsShrunk) {
+      heroIsShrunk = shouldBeShrunk;
+      heroCard.classList.toggle('shrunk', heroIsShrunk);
+      crossfadeHeroTitle(heroIsShrunk);
+    }
+  }
+
+  let heroScrollTicking = false;
+  window.addEventListener('scroll', () => {
+    if (heroScrollTicking) return;
+    heroScrollTicking = true;
+    requestAnimationFrame(() => {
+      updateHeroHeight();
+      heroScrollTicking = false;
+    });
+  }, { passive: true });
+  updateHeroHeight();
+
+  /* ── Screens & Quiz logic ── */
+  const QUESTIONS = [
+    {
+      key: 'track',
+      text: 'מה מסלול השירות שלך?',
+      options: ['ג\'ובניקית / תומכת לחימה (01-02)', 'לוחמת (03+)', 'הדרכה']
+    },
+    {
+      key: 'draftSeason',
+      text: 'מתי את מתגייסת?',
+      options: ['קיץ', 'חורף']
+    },
+    {
+      key: 'hairLength',
+      text: 'מה אורך השיער שלך?',
+      options: ['קצר, מעל קו הכתפיים', 'ארוך (מגיע עד מתחת לקו הכתפיים)']
+    },
+    {
+      key: 'onlineShopping',
+      text: 'האם יש לך זמן להזמנות מחו"ל? (לוקח בערך שבועיים-שלושה)',
+      options: ['כן, תראו לי המלצות', 'לא בטוחה, אבל עדיין רוצה לראות המלצות', 'לא, מעדיפה לקנות בארץ']
+    }
+  ];
+
+  const screen1 = document.getElementById('screen1');
+  const screen2 = document.getElementById('screen2');
+  const screen3 = document.getElementById('screen3');
+
+  const quizQuestionEl   = document.getElementById('quizQuestion');
+  const quizOptionsEl    = document.getElementById('quizOptions');
+  const quizProgressFill = document.getElementById('quizProgressFill');
+  const quizStepCounter  = document.getElementById('quizStepCounter');
+  const quizBackBtn      = document.getElementById('quizBackBtn');
+  const startQuizBtn     = document.getElementById('startQuizBtn');
+  const transitionOverlay = document.getElementById('transitionOverlay');
+
+  let currentQ = 0;
+  const answers = {};
+  let redirectTimer = null;
+  let listAppInitialized = false;
+  let isEditingProfile = false;
+
+  /* App-like fade transition helpers (0.3s fade-out, then 0.3s fade-in) */
+  const SCREEN_FADE_MS = 300;
+
+  function fadeInScreen(el) {
+    el.style.display = 'block';
+    // force reflow so the browser registers display:block before opacity animates
+    void el.offsetWidth;
+    requestAnimationFrame(function () { el.classList.add('screen-visible'); });
+  }
+
+  // Fades out one or more screens, then runs `then` once they're hidden.
+  function fadeOutThen(elsToHide, then) {
+    elsToHide.forEach(function (el) { el.classList.remove('screen-visible'); });
+    setTimeout(function () {
+      elsToHide.forEach(function (el) { el.style.display = 'none'; });
+      if (then) then();
+    }, SCREEN_FADE_MS);
+  }
+
+  function startQuiz() {
+    fadeOutThen([screen1], function () {
+      currentQ = 0;
+      renderQuestion();
+      fadeInScreen(screen2);
+    });
+  }
+
+  function renderQuestion() {
+    const q = QUESTIONS[currentQ];
+
+    quizProgressFill.style.width = (currentQ / QUESTIONS.length * 100) + '%';
+    quizStepCounter.textContent = 'שאלה ' + (currentQ + 1) + ' מתוך ' + QUESTIONS.length;
+    quizQuestionEl.textContent = q.text;
+    quizBackBtn.style.display = currentQ === 0 ? 'none' : 'inline-block';
+
+    quizOptionsEl.innerHTML = '';
+    q.options.forEach(function (opt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quiz-option';
+      btn.textContent = opt;
+      if (answers[q.key] === opt) btn.classList.add('selected');
+      btn.addEventListener('click', function () { selectOption(q.key, opt); });
+      quizOptionsEl.appendChild(btn);
+    });
+  }
+
+  function selectOption(key, value) {
+    answers[key] = value;
+    Array.from(quizOptionsEl.children).forEach(function (btn) {
+      btn.classList.toggle('selected', btn.textContent === value);
+    });
+    setTimeout(function () {
+      if (currentQ < QUESTIONS.length - 1) {
+        currentQ++;
+        renderQuestion();
+      } else {
+        finishQuiz();
+      }
+    }, 280);
+  }
+
+  quizBackBtn.addEventListener('click', function () {
+    if (currentQ > 0) {
+      currentQ--;
+      renderQuestion();
+    }
+  });
+
+  function finishQuiz() {
+    quizProgressFill.style.width = '100%';
+    try {
+      localStorage.setItem('onboardingAnswers', JSON.stringify(answers));
+    } catch (e) {}
+    if (isEditingProfile) {
+      isEditingProfile = false;
+      fadeOutThen([screen2], goToListScreen);
+    } else {
+      fadeOutThen([screen2], showTransitionPopup);
+    }
+  }
+
+  function showTransitionPopup() {
+    transitionOverlay.classList.add('active');
+    redirectTimer = setTimeout(goToListScreen, 3000);
+  }
+
+  function updateProfileLine() {
+    const profileLineEl = document.querySelector('.profile-line');
+    if (!profileLineEl) return;
+    const parts = [];
+    if (answers.track) parts.push(answers.track);
+    if (answers.draftSeason) parts.push(answers.draftSeason);
+    parts.push('יותר מחודש');
+    profileLineEl.textContent = parts.join('  •  ');
+  }
+
+  function goToListScreen() {
+    if (redirectTimer) { clearTimeout(redirectTimer); redirectTimer = null; }
+    transitionOverlay.classList.remove('active');
+    updateProfileLine();
+
+    // Rules engine: always rebuild item defaults (qty / watch model / combat-only
+    // visibility) from the latest SAVED quiz answers before the list is shown.
+    // (Read from localStorage, not the in-memory `answers` var — this function
+    // can also be reached directly via "חזרה לרשימה שלך", skipping the quiz
+    // entirely in this session.)
+    const rules = getCurrentRules();
+    applyRulesToCats(rules);
+    syncRuledQuantitiesIntoState(rules);
+
+    fadeOutThen([screen1, screen2], function () {
+      fadeInScreen(screen3);
+      if (!listAppInitialized) {
+        listAppInitialized = true;
+        initListApp();
+      } else {
+        // List was already built once — re-render fully so it reflects
+        // whatever just changed (e.g. she went through "לשינוי הפרטים"):
+        // the item list itself, the top category navbar (both inside render()),
+        // and the store filter dropdown (separately, since it's outside render()).
+        renderStoreDropdown();
+        renderStoreTags();
+        updateStoreTriggerLabel();
+        render(true);
+        updProg();
+        setNavHeight();
+      }
+    });
+  }
+
+  // "לשינוי הפרטים לחצי" — reopens the onboarding quiz, pre-filled with the
+  // recruit's previous answers, so she can update the track/season/etc. that
+  // define her list.
+  function openQuizForEdit() {
+    isEditingProfile = true;
+    try {
+      const saved = JSON.parse(localStorage.getItem('onboardingAnswers') || '{}');
+      Object.keys(saved).forEach(function (k) { answers[k] = saved[k]; });
+    } catch (e) {}
+    fadeOutThen([screen3], function () {
+      currentQ = 0;
+      renderQuestion();
+      fadeInScreen(screen2);
+    });
+  }
+
+  const profileEditBtn = document.getElementById('profileEditBtn');
+  if (profileEditBtn) profileEditBtn.addEventListener('click', openQuizForEdit);
+
+  function hasExistingList() {
+    let val = null;
+    try { val = localStorage.getItem('onboardingAnswers'); } catch (e) {}
+    return !!val;
+  }
+
+  const HERO_COPY = {
+    firstTime: {
+      full: 'רוצה להכין את<br>ה-רשימה<br>ה-מושלמת?',
+      compact: 'רוצה שנתחיל?',
+      // The only place a line break is allowed — explicit <br>, everything else is nowrap.
+      sub: 'תעני על כמה שאלות<br>וניצור רשימה שמושלמת לך',
+      btn: 'צרי לי רשימה חכמה'
+    },
+    existing: {
+      full: 'הרשימה שלך מחכה לך',
+      compact: 'הרשימה שלך מחכה לך',
+      sub: 'שמרנו לך את הכלללל',
+      btn: 'חזרה לרשימה שלך'
+    }
+  };
+
+  const heroTitleFull = document.getElementById('heroTitleFull');
+  const heroTitleCompact = document.getElementById('heroTitleCompact');
+  const heroSubEl = document.getElementById('heroSub');
+
+  function updateHeroButtonState() {
+    const copy = hasExistingList() ? HERO_COPY.existing : HERO_COPY.firstTime;
+    heroTitleFull.innerHTML = copy.full;
+    heroTitleCompact.textContent = copy.compact;
+    heroSubEl.innerHTML = copy.sub;
+    startQuizBtn.textContent = copy.btn;
+  }
+
+  function goHome() {
+    fadeOutThen([screen3, screen2], function () {
+      updateHeroButtonState();
+      fadeInScreen(screen1);
+    });
+  }
+
+  transitionOverlay.addEventListener('click', goToListScreen);
+  startQuizBtn.addEventListener('click', function () {
+    if (hasExistingList()) {
+      goToListScreen();
+    } else {
+      startQuiz();
+    }
+  });
+
+  const goHomeBtn = document.getElementById('goHomeBtn');
+  if (goHomeBtn) goHomeBtn.addEventListener('click', goHome);
+
+  updateHeroButtonState();
+
+
+
+function syncWithGoogleSheets(data) { /* placeholder for future Google Sheets integration */ }
+
+const CATS = [
+  { cls:'c2', title:'👗 ביגוד והלבשה תחתונה', items:[
+    {id:'b1',name:'תחתונים',qty:16,f:['all','fashion'],tag:'🌟 זכאות לכוכבים דלתא'},
+    {id:'b4',name:'חזיות',qty:3,f:['all','fashion'],tag:'🌟 זכאות לכוכבים דלתא'},
+    {id:'b2',name:"פיגמה",qty:1,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3UwRuNf'},
+      {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
+    ]},
+    {id:'b5',name:'חולצות דרייפיט ירוקות',qty:8,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'b6',name:'חולצות קצרות לבנות',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'b3',name:'זוגות גרביים קצרות',qty:8,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3d5IHCv'},
+      {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
+    ]},
+    {id:'b7',name:'גרביים גבוהות (רק גרבי טיולים/חי"ר, לא צבאיות בסיסיות!)',qty:12,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת',scroll:true,noImg:true},
+  ]},
+  { cls:'c7', title:'🧼 היגיינה ופארם', items:[
+    // 🚿 מקלחת
+    {id:'h1',name:'תיק כלי רחצה נתלה',qty:1,f:['all','online','stars'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3HPsJIz'},
+      {f:'stars',icon:'🌟',lbl:'זכאות לכוכבים ריקושט/סיירת'},
+    ]},
+    {id:'h7',name:'סלסלה למוצרי מקלחת',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h5',name:'מגבת מיקרופייבר',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h6',name:'כפכפים למקלחת',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h11',name:'סבון גוף נוזלי',qty:1,f:['all','pharm'],tag:''},
+    {id:'h10',name:'שמפו ומרכך',qty:1,f:['all','pharm'],tag:''},
+    {id:'h12',name:'סבון פנים',qty:1,f:['all','pharm'],tag:''},
+    // 🦷 שיניים
+    {id:'h13',name:'מברשת שיניים ומשחה',qty:1,f:['all','pharm'],tag:''},
+    {id:'h30',name:'כיסוי למברשת שיניים',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    // 🧴 גוף ועור
+    {id:'h15',name:'דאודורנט ספריי',qty:1,f:['all','pharm'],tag:''},
+    {id:'h9',name:'טלק לנעליים ולגוף',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h19',name:'קרם הגנה מהשמש',qty:1,f:['all','pharm'],tag:''},
+    {id:'h20',name:'שפתון לחות + הגנה',qty:1,f:['all','pharm'],tag:''},
+    {id:'h8',name:'משחה נגד שפשפות',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'h21',name:'סכין גילוח',qty:1,f:['all','pharm'],tag:''},
+    // 💇 שיער
+    {id:'h14',name:'מברשת שיער',qty:1,f:['all','pharm'],tag:''},
+    {id:'h3',name:'מסרק לשוונצים',qty:1,f:['all','online','pharm'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c41ukjql'},
+      {f:'pharm',icon:'🌟',lbl:'פארם'},
+    ]},
+    {id:'h2',name:'קליפס בננה שחור/חום',qty:4,f:['all','online','pharm'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'pharm',icon:'🌟',lbl:'פארם'},
+    ]},
+    {id:'h27',name:'גומיות שחורות לשיער',qty:10,f:['all','pharm'],tag:''},
+    {id:'h28',name:'מוס לשיער',qty:1,f:['all','pharm'],tag:''},
+    {id:'h29',name:'מראה',qty:1,f:['all','online','pharm'],alts:[
+      {f:'pharm',icon:'🌟',lbl:'פארם'},
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3ocVWdX'},
+    ]},
+    {id:'h26',name:"ג'ל גבות + מסקרה",qty:1,f:['all','pharm'],tag:''},
+    // 🌸 היגיינה
+    {id:'h16',name:'מוצרי היגיינה נשית',qty:1,f:['all','pharm'],tag:''},
+    {id:'h17',name:'מגבונים לחים',qty:1,f:['all','pharm'],tag:''},
+    {id:'h18',name:'נייר טואלט לגיבוי',qty:1,f:['all','pharm'],tag:''},
+    {id:'h24',name:"ג'ל כביסה / דפי כביסה",qty:1,f:['all','pharm'],tag:''},
+    // 🩹 עזרה ראשונה
+    {id:'h22',name:'פלסטרים קומפיד לרגליים',qty:1,f:['all','pharm'],tag:''},
+    {id:'h23',name:'אקמול / אדוויל',qty:1,f:['all','pharm'],tag:''},
+    {id:'h25',name:'פינצטה',qty:1,f:['all','pharm'],tag:''},
+    {id:'h32',name:'גלח"ץ',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+  ]},  { cls:'c1', title:'📄 מסמכים אישיים', items:[
+    {id:'d1',name:'צו גיוס',qty:1,f:['all','must'],tag:'🔴 פריט חובה'},
+    {id:'d2',name:'תעודה מזהה',qty:1,f:['all','must'],tag:'🔴 פריט חובה'},
+    {id:'d6',name:'פרטי חשבון בנק (שם הבנק, מספר הסניף ומספר חשבון)',qty:1,f:['all','must'],tag:'🔴 פריט חובה',scroll:true},
+  ]},
+  { cls:'c3', title:'🏃 בגדי מד"ס וכושר', items:[
+    {id:'m2',name:'חולצות ספורט',qty:4,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
+    ]},
+    {id:'m3',name:'גוזיות ספורט',qty:3,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
+    ]},
+    {id:'m1',name:'טייצים שחור/כחול כהה',qty:4,f:['all','online','fashion'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://aliexpress.com'},
+      {f:'fashion',icon:'🌟',lbl:'זכאות לכוכבים דלתא'},
+    ]},
+  ]},
+  { cls:'c4', title:'👟 הנעלה ואביזרים', items:[
+    {id:'s1',name:'נעלי ספורט',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'s2',name:'שעון דיגיטלי עם סטופר',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'p7',name:'מטען לטלפון',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'s4',name:'מימיות',qty:3,f:['all','stars'],tag:''},
+    {id:'h4',name:'בקבוק מים רב-פעמי',qty:1,f:['all','online','stars'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c4Pyyc6p'},
+      {f:'stars',icon:'🌟',lbl:'זכאות לכוכבים ריקושט/סיירת'},
+    ]},
+    {id:'s3',name:'שקיות חימום',qty:1,f:['all','stars'],tag:''},
+  ]},
+  { cls:'c5', title:'❄️ ביגוד תרמי', items:[
+    {id:'t1',name:'חולצות תרמיות ירוק זית/שחור',qty:3,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'t2',name:'גרביים תרמיות עבות',qty:2,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+  ]},
+  { cls:'c6', title:'⛺ אריזה ונשיאה', items:[
+    {id:'p2',name:"תיק גדול באיזור ה65 ליטר",qty:1,f:['all','stars'],alts:[
+      {f:'stars',icon:'🌟',lbl:'זכאות לכוכבים ריקושט/סיירת'},
+      {f:'stars',icon:'🌟',lbl:'קולומביה/Outsiders (מותג איכותי)'},
+    ]},
+    {id:'p1',name:'אירגוניות לתיק',qty:1,f:['all','online','stars'],alts:[
+      {f:'online',icon:'💰',lbl:'אליאקספרס',url:'https://a.aliexpress.com/_c3fkelSN'},
+      {f:'stars',icon:'🌟',lbl:'זכאות לכוכבים ריקושט/סיירת'},
+    ]},
+    {id:'p3a',name:'סדין',qty:1,f:['all','fashion'],tag:'🌟 זכאות לכוכבים דלתא'},
+    {id:'p3b',name:'כרית',qty:1,f:['all','fashion'],tag:'🌟 זכאות לכוכבים דלתא'},
+    {id:'p3c',name:'שמיכה',qty:1,f:['all','fashion'],tag:'🌟 זכאות לכוכבים דלתא'},
+    {id:'p4',name:'שק כביסה',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+    {id:'p5',name:'פנס ראש (עם אופציה לאור אדום)',qty:1,f:['all','stars'],tag:'🌟 זכאות לכוכבים ריקושט/סיירת'},
+  ]},
+
+];
+
+// Declared here (ahead of the Rules Engine below) because applyRulesToCats()
+// references both immediately at module load — declaring them later would
+// throw a ReferenceError (temporal dead zone) on that first call.
+let activeCat = 'all';
+let selectedStores = [];
+
+/* ═══════════════════════════════════════════════════════════════════
+   RULES ENGINE — drives item defaults (qty / name / visibility) from
+   the onboarding quiz answers saved in localStorage ('onboardingAnswers').
+
+   To add a new condition later (e.g. draft season), extend computeRules()
+   with the new flag, then reference that flag anywhere inside
+   applyRulesToCats() — the item lookup / mutation plumbing below already
+   supports any number of flags without further changes.
+   ═══════════════════════════════════════════════════════════════════ */
+
+// ItemsDatabase: item id → { combat: X, noncombat: Y } for quantity-governed items
+const ITEM_RULES = {
+  b1:  { combat: 16, noncombat: 14 },   // תחתונים
+  h32: { combat: 2,  noncombat: 1  },   // גלח"ץ
+  m2:  { combat: 4,  noncombat: 2  },   // חולצות ספורט
+  m3:  { combat: 3,  noncombat: 2  },   // גופיות ספורט
+  m1:  { combat: 4,  noncombat: 2  },   // טייצים
+};
+
+// Name-governed item (watch model depends on service track)
+const WATCH_ITEM_ID = 's2';
+const WATCH_NAMES = { combat: 'שעון דיגיטלי עם סטופר', noncombat: 'שעון רגיל' };
+
+// Visibility-governed items — shown only for combat track
+const COMBAT_ONLY_ITEM_IDS = ['s4', 'p5', 's3']; // מימיות, פנס ראש, שקיות חימום
+
+// Whole category hidden entirely in summer — 'ביגוד תרמי' only makes sense for winter recruits
+const THERMAL_CATEGORY_CLS = 'c5';
+
+// Long-hair-only items — hidden when the recruit has short hair, since they're
+// only relevant for styling long hair (קליפס בננה, מוס לשיער, מסרק לשוונצים).
+const LONG_HAIR_ONLY_ITEM_IDS = ['h2', 'h28', 'h3'];
+
+// AliExpress visibility — ItemsDatabase-level rule: every item's alts array may include
+// an f:'online' entry (an AliExpress purchase option). Whether it's shown is entirely
+// governed by show_aliexpress, computed from the shopping_preference quiz answer.
+const ALIEXPRESS_STORE_KEY = 'online';
+
+// The two answers that mean "show AliExpress" — anything else (including the
+// "לא, מעדיפה לקנות בארץ" answer, or no answer at all) hides it.
+const SHOW_ALIEXPRESS_ANSWERS = [
+  'כן, תראו לי המלצות',
+  'לא בטוחה, אבל עדיין רוצה לראות המלצות',
+];
+
+// Immutable snapshot of each item's original alts, captured once at load — rules are
+// always re-derived from this, never from the previous (possibly already-filtered) array,
+// so toggling shopping_preference back and forth is always fully reversible.
+const ORIGINAL_ALTS = new Map();
+(function captureOriginalAlts() {
+  CATS.forEach(cat => cat.items.forEach(it => {
+    if (it.alts && it.alts.length) ORIGINAL_ALTS.set(it.id, it.alts.map(a => Object.assign({}, a)));
+  }));
+})();
+
+// Reads the latest quiz answers and derives the rule flags.
+// Extend this object (not the call sites) when adding new conditions.
+function computeRules(answers) {
+  const a = answers || {};
+  const track = a.track || '';
+  const season = a.draftSeason || '';
+  const shopping = a.onlineShopping || '';
+  const hair = a.hairLength || '';
+  const is_combat = track.indexOf('לוחמת') !== -1;
+  const is_summer = season.indexOf('קיץ') !== -1;
+  // show_aliexpress: shopping_preference is one of the two "yes/maybe" answers
+  const show_aliexpress = SHOW_ALIEXPRESS_ANSWERS.indexOf(shopping) !== -1;
+  const is_long_hair = hair.indexOf('ארוך') !== -1;
+  return { is_combat, is_summer, show_aliexpress, is_long_hair /* future flags go here */ };
+}
+
+function getCurrentAnswers() {
+  try { return JSON.parse(localStorage.getItem('onboardingAnswers') || '{}'); }
+  catch (e) { return {}; }
+}
+
+function getCurrentRules() {
+  return computeRules(getCurrentAnswers());
+}
+
+function findItemById(id) {
+  for (const cat of CATS) {
+    const it = cat.items.find(i => i.id === id);
+    if (it) return it;
+  }
+  return null;
+}
+
+function findCategoryByCls(cls) {
+  return CATS.find(c => c.cls === cls) || null;
+}
+
+// True once every item in a category is hidden — used to hide the category
+// itself from the top navbar (render() already skips empty categories the
+// same way via its own catItems.length check).
+function isCategoryFullyHidden(cat) {
+  return cat.items.length > 0 && cat.items.every(it => it.hidden);
+}
+
+// Mutates the live CATS items in place to reflect the given rules —
+// this is the single source of truth both buildState() and render() read from.
+function applyRulesToCats(rules) {
+  Object.keys(ITEM_RULES).forEach(id => {
+    const it = findItemById(id);
+    if (!it) return;
+    it.qty = rules.is_combat ? ITEM_RULES[id].combat : ITEM_RULES[id].noncombat;
+  });
+
+  const watch = findItemById(WATCH_ITEM_ID);
+  if (watch) watch.name = rules.is_combat ? WATCH_NAMES.combat : WATCH_NAMES.noncombat;
+
+  COMBAT_ONLY_ITEM_IDS.forEach(id => {
+    const it = findItemById(id);
+    if (it) it.hidden = !rules.is_combat;
+  });
+
+  const thermalCat = findCategoryByCls(THERMAL_CATEGORY_CLS);
+  if (thermalCat) {
+    thermalCat.items.forEach(it => { it.hidden = rules.is_summer; });
+    // If she was filtering by "ביגוד תרמי" and the category just got hidden
+    // (e.g. via "לשינוי הפרטים"), fall back to "all" instead of a blank screen.
+    if (rules.is_summer && typeof activeCat !== 'undefined' && activeCat === THERMAL_CATEGORY_CLS) {
+      activeCat = 'all';
+    }
+  }
+
+  // AliExpress: re-derive each item's alts from the immutable original snapshot
+  // every time (never from the previously-filtered array) so this is fully
+  // reversible if she changes her answer back later.
+  ORIGINAL_ALTS.forEach((originalAlts, id) => {
+    const it = findItemById(id);
+    if (!it) return;
+    it.alts = rules.show_aliexpress
+      ? originalAlts.map(a => Object.assign({}, a))
+      : originalAlts.filter(a => a.f !== ALIEXPRESS_STORE_KEY).map(a => Object.assign({}, a));
+  });
+
+  // If AliExpress is currently hidden, make sure it's not left silently
+  // active as a store filter (dropdown option gone, but filter still applied).
+  if (!rules.show_aliexpress && typeof selectedStores !== 'undefined' && selectedStores) {
+    selectedStores = selectedStores.filter(k => k !== ALIEXPRESS_STORE_KEY);
+  }
+
+  // Long-hair-only styling items — hidden entirely for short hair.
+  LONG_HAIR_ONLY_ITEM_IDS.forEach(id => {
+    const it = findItemById(id);
+    if (it) it.hidden = !rules.is_long_hair;
+  });
+}
+
+// After the quiz is completed (fresh or via עריכה), the already-built `st`
+// (per-item saved state) needs its governed quantities force-refreshed too —
+// applyRulesToCats() alone only updates the CATS defaults, not any qty a
+// user may have already saved into `st` for these specific items.
+function syncRuledQuantitiesIntoState(rules) {
+  if (typeof st === 'undefined' || !st) return;
+  Object.keys(ITEM_RULES).forEach(id => {
+    const val = rules.is_combat ? ITEM_RULES[id].combat : ITEM_RULES[id].noncombat;
+    // A deliberate quiz re-completion always wins over a previous manual edit —
+    // this becomes the new baseline (qtyCustomized reset), not a "customization".
+    if (st[id]) { st[id].qty = val; st[id].qtyCustomized = false; }
+  });
+  saveState();
+}
+
+// Apply once immediately so buildState()/loadState() below already see
+// the correct rule-driven defaults on first load of this script.
+applyRulesToCats(getCurrentRules());
+
+const SK = 'idf_pack_state_v2';
+const TRASH_SK = 'idf_pack_trash_v1';
+
+function buildState() {
+  const s = {};
+  CATS.forEach(c => c.items.forEach(it => { s[it.id] = { done:false, qty:it.qty, qtyCustomized:false }; }));
+  return s;
+}
+function loadState() {
+  const fresh = buildState();
+  try {
+    const sv = localStorage.getItem(SK);
+    if (sv) {
+      const saved = JSON.parse(sv);
+      Object.keys(fresh).forEach(id => {
+        const sItem = saved[id];
+        if (!sItem) return; // item wasn't in the old save — keep the fresh default
+        fresh[id].done = !!sItem.done;
+        // Only keep a saved quantity if the user actually changed it herself
+        // (via the +/- stepper). Otherwise always take the current CATS default —
+        // this is what makes future default-quantity edits actually reach every
+        // browser, instead of getting silently stuck behind old cached data.
+        if (sItem.qtyCustomized) {
+          fresh[id].qty = sItem.qty;
+          fresh[id].qtyCustomized = true;
+        }
+      });
+    }
+  } catch (e) {}
+  return fresh;
+}
+function saveState() {
+  try { localStorage.setItem(SK, JSON.stringify(st)); } catch(e) {}
+  syncWithGoogleSheets(st);
+}
+
+// trashedItems: { catCls: [ {item, qty, catTitle}, ... ] }
+function loadTrashed() {
+  try { const t = localStorage.getItem(TRASH_SK); if (t) return JSON.parse(t); } catch(e) {}
+  return {};
+}
+function saveTrashed() {
+  try { localStorage.setItem(TRASH_SK, JSON.stringify(trashedItems)); } catch(e) {}
+}
+function saveAll() { saveState(); saveTrashed(); saveCustomItems(); }
+
+let st = loadState();
+let trashedItems = loadTrashed();
+
+// ── Startup sync: remove trashed items from CATS so they don't appear active ──
+(function syncTrashedOnStartup() {
+  Object.entries(trashedItems).forEach(([catCls, entries]) => {
+    const cat = CATS.find(c => c.cls === catCls);
+    if (!cat) return;
+    entries.forEach(entry => {
+      const idx = cat.items.findIndex(it => it.id === entry.item.id);
+      if (idx !== -1) cat.items.splice(idx, 1);
+      // Also remove from active state so it doesn't count in progress
+      delete st[entry.item.id];
+    });
+  });
+})();
+
+// ── Startup sync: re-inject user-added items into CATS ─────────────────────
+(function syncCustomItemsOnStartup() {
+  const custom = loadCustomItems();
+  Object.entries(custom).forEach(([catCls, items]) => {
+    const cat = CATS.find(c => c.cls === catCls);
+    if (!cat) return;
+    items.forEach(item => {
+      if (!cat.items.find(it => it.id === item.id) &&
+          !trashedItems[catCls]?.find(e => e.item.id === item.id)) {
+        cat.items.push(item);
+        if (!st[item.id]) st[item.id] = { done: false, qty: item.qty };
+        // Restore qty-stepper eligibility for user-added items
+        EDITABLE_QTY.add(item.id);
+      }
+    });
+  });
+})();
+let pop = null;
+
+const PHONE_SK = 'idf_pack_phone_v1';
+const EDITABLE_QTY = new Set(['b1','b2','b3','b4','b5','b6','b7','m1','m2','m3','s4','h2','h27','h32']);
+let editModeCats = new Set();
+
+function requirePhone(cb) {
+  if (localStorage.getItem(PHONE_SK)) { cb(); return; }
+  window._phoneModalCb = cb;
+  const inp = document.getElementById('phoneInput');
+  inp.value = ''; inp.classList.remove('valid','invalid');
+  document.getElementById('phoneModalSave').disabled = true;
+  document.getElementById('phoneModal').classList.add('on');
+  setTimeout(() => inp.focus(), 80);
+}
+function hidePhoneModal() {
+  document.getElementById('phoneModal').classList.remove('on');
+  window._phoneModalCb = null;
+}
+document.getElementById('phoneModalClose').onclick = hidePhoneModal;
+document.getElementById('phoneModal').onclick = e => { if (e.target === e.currentTarget) hidePhoneModal(); };
+document.getElementById('phoneInput').oninput = function() {
+  const digits = this.value.replace(/\D/g,'');
+  this.value = digits; // strip non-digits live
+  const valid = digits.length === 10;
+  this.classList.toggle('valid', valid);
+  this.classList.toggle('invalid', digits.length > 0 && !valid);
+  document.getElementById('phoneModalSave').disabled = !valid;
+};
+document.getElementById('phoneModalSave').onclick = () => {
+  const val = document.getElementById('phoneInput').value.trim();
+  if (val.length !== 10) return;
+  try { localStorage.setItem(PHONE_SK, val); } catch(e) {}
+  const cb = window._phoneModalCb;
+  hidePhoneModal();
+  if (cb) cb();
+};
+
+// ── Recycle Bin ───────────────────────────────────────
+let currentRecycleCat = null;
+
+function openRecycleBin(catCls, catTitle) {
+  currentRecycleCat = catCls;
+  renderRecycleBin(catCls, catTitle);
+  document.getElementById('recycleOverlay').classList.add('on');
+}
+function closeRecycleBin() {
+  document.getElementById('recycleOverlay').classList.remove('on');
+  currentRecycleCat = null;
+}
+document.getElementById('recycleClose').onclick = closeRecycleBin;
+document.getElementById('recycleOverlay').onclick = e => {
+  if (e.target === e.currentTarget) closeRecycleBin();
+};
+
+function renderRecycleBin(catCls, catTitle) {
+  const list = document.getElementById('recycleBinList');
+  list.innerHTML = '';
+  const items = trashedItems[catCls] || [];
+  if (!items.length) {
+    list.innerHTML = '<div class="recycle-empty">הפח ריק — אין פריטים מחוקים בקטגוריה זו</div>';
+    return;
+  }
+  items.forEach((entry, idx) => {
+    const row = document.createElement('div');
+    row.className = 'recycle-item';
+    row.id = 'rbin-' + entry.item.id;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'recycle-item-name';
+    nameEl.textContent = entry.item.name;
+
+    const qtyEl = document.createElement('div');
+    qtyEl.className = 'recycle-item-qty';
+    qtyEl.textContent = '× ' + entry.qty;
+
+    const restoreBtn = document.createElement('button');
+    restoreBtn.className = 'recycle-restore-btn';
+    restoreBtn.textContent = 'שחזר ↩';
+    restoreBtn.onclick = () => restoreItem(catCls, catTitle, idx, entry, row);
+
+    row.append(qtyEl, nameEl, restoreBtn);
+    list.appendChild(row);
+  });
+}
+
+function restoreItem(catCls, catTitle, idx, entry, rowEl) {
+  const rowRect = rowEl.getBoundingClientRect();
+  const ghostW = Math.min(rowRect.width, 120);
+  const ghostH = 50;
+
+  const ghost = document.createElement('div');
+  ghost.className = 'restore-ghost';
+  ghost.style.cssText = 'width:' + ghostW + 'px;height:' + ghostH + 'px;left:' + (rowRect.left + rowRect.width/2 - ghostW/2) + 'px;top:' + (rowRect.top + rowRect.height/2 - ghostH/2) + 'px;';
+  ghost.innerHTML = '<span style="padding:4px 8px;text-align:center;font-size:11px;font-weight:700">' + entry.item.name + '</span>';
+  document.body.appendChild(ghost);
+
+  rowEl.style.transition = 'opacity 0.3s ease';
+  rowEl.style.opacity = '0';
+  rowEl.style.pointerEvents = 'none';
+
+  let destX = window.innerWidth / 2 - ghostW / 2;
+  let destY = 350;
+  let targetCatCard = null;
+  document.querySelectorAll('.cat-card').forEach(card => {
+    const t = card.querySelector('.cat-title');
+    if (t && t.textContent === catTitle) targetCatCard = card;
+  });
+  if (targetCatCard) {
+    const grid = targetCatCard.querySelector('.product-grid');
+    if (grid) {
+      const gr = grid.getBoundingClientRect();
+      destX = gr.left + gr.width / 2 - ghostW / 2;
+      destY = gr.top + gr.height / 2 - ghostH / 2;
+    }
+  }
+
+  const startX = rowRect.left + rowRect.width/2 - ghostW/2;
+  const startY = rowRect.top + rowRect.height/2 - ghostH/2;
+
+  void ghost.offsetWidth;
+  ghost.style.transform = 'translate(' + (destX - startX) + 'px,' + (destY - startY) + 'px) scale(0.4)';
+  ghost.style.opacity = '0';
+
+  setTimeout(() => {
+    const cat = CATS.find(c => c.cls === catCls);
+    if (cat) {
+      cat.items.push(entry.item);
+      st[entry.item.id] = { done: false, qty: entry.qty };
+    }
+    trashedItems[catCls].splice(idx, 1);
+    if (!trashedItems[catCls].length) delete trashedItems[catCls];
+    saveTrashed(); saveAll();
+    ghost.remove();
+    renderRecycleBin(catCls, catTitle);
+    render(true); updProg();
+  }, 520);
+}
+
+const CUSTOM_SK = 'idf_custom_items_v1';
+function saveCustomItems() {
+  const custom = {};
+  CATS.forEach(cat => {
+    const u = cat.items.filter(it => it.userAdded);
+    if (u.length) custom[cat.cls] = u;
+  });
+  try { localStorage.setItem(CUSTOM_SK, JSON.stringify(custom)); } catch(e) {}
+}
+function loadCustomItems() {
+  try { const c = localStorage.getItem(CUSTOM_SK); if (c) return JSON.parse(c); } catch(e) {}
+  return {};
+}
+
+// ── Add Item Modal ─────────────────────────────────────
+let addItemTargetCat = null;
+
+function openAddModal(cat) {
+  addItemTargetCat = cat;
+  document.getElementById('addItemName').value = '';
+  document.getElementById('addItemQty').value = '';
+  document.getElementById('addItemStore').value = '';
+  document.getElementById('addItemName').classList.remove('valid');
+  document.getElementById('addSubmitBtn').disabled = true;
+  document.getElementById('addItemModal').classList.add('on');
+  setTimeout(() => document.getElementById('addItemName').focus(), 80);
+}
+function closeAddModal() {
+  document.getElementById('addItemModal').classList.remove('on');
+  addItemTargetCat = null;
+}
+document.getElementById('addModalClose').onclick = closeAddModal;
+document.getElementById('addItemModal').onclick = e => { if (e.target === e.currentTarget) closeAddModal(); };
+document.getElementById('addItemName').oninput = function() {
+  // Strip digits from name field
+  this.value = this.value.replace(/[0-9]/g, '');
+  const ok = this.value.trim().length >= 2;
+  this.classList.toggle('valid', ok);
+  document.getElementById('addSubmitBtn').disabled = !ok;
+};
+document.getElementById('addSubmitBtn').onclick = () => {
+  const name = document.getElementById('addItemName').value.trim();
+  if (name.length < 2 || !addItemTargetCat) return;
+  const qty = parseInt(document.getElementById('addItemQty').value) || 1;
+  const store = document.getElementById('addItemStore').value;
+  const id = 'u_' + Date.now();
+  const newItem = {
+    id, name, qty,
+    f: store ? ['all', store] : ['all'],
+    // No tag — getCardBadges fallback uses it.f to find store label correctly
+    userAdded: true,
+  };
+  // Add to EDITABLE_QTY so qty stepper works in edit mode
+  EDITABLE_QTY.add(id);
+  addItemTargetCat.items.push(newItem);
+  st[id] = { done: false, qty };
+  saveCustomItems(); saveAll();
+  closeAddModal();
+  render(true, id);
+  updProg();
+};
+
+// ── Global click listener — exit edit mode ────────────
+document.addEventListener('click', (e) => {
+  if (!editModeCats.size) return;
+  if (e.target.closest('[data-edit-protect]')) return;
+  editModeCats.clear();
+  render(true);
+}, true);
+
+const STORE_DEFS = [
+  { key:'stars', label:'ריקושט/סיירת' },
+  { key:'fashion', label:'דלתא' },
+  { key:'pharm', label:'פארם' },
+  { key:'online', label:'אליאקספרס' },
+  { key:'must', label:'חובה' },
+];
+
+// Store filter dropdown must not offer AliExpress when show_aliexpress is false.
+function getVisibleStoreDefs() {
+  const showAliExpress = getCurrentRules().show_aliexpress;
+  return STORE_DEFS.filter(s => s.key !== ALIEXPRESS_STORE_KEY || showAliExpress);
+}
+
+// Classic trash icon — on product cards
+const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v4"/><path d="M14 11v4"/><path d="M9 6V4h6v2"/></svg>';
+// Recycling icon — category header target
+const RECYCLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.5 4h-5L12 2z"/><path d="M4.5 17l-2.5-4 4.3-7.4"/><path d="M19.5 17l2.5-4-4.3-7.4"/><path d="M4.5 17h15"/><path d="M9.5 17l2.5 4 2.5-4"/></svg>';
+
+const CAT_ICONS = {
+  all: '<svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="0.6" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="0.6" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="0.6" fill="currentColor" stroke="none"/></svg>',
+  c1: '<svg viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M5 3h7l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></svg>',
+  c2: '<svg viewBox="0 0 24 24"><path d="M9 4l-3 2-3 3 2 2 2-1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-9l2 1 2-2-3-3-3-2-2 2h-2z"/></svg>',
+  c3: '<svg viewBox="0 0 24 24"><path d="M5 8v8"/><path d="M19 8v8"/><path d="M3 9v6"/><path d="M21 9v6"/><path d="M7 12h10"/></svg>',
+  c4: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><polyline points="12 9 12 12 13.5 13.5"/></svg>',
+  c5: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="16" x2="9" y2="20"/><line x1="15" y1="16" x2="15" y2="20"/><line x1="7" y1="20" x2="17" y2="20"/></svg>',
+  c6: '<svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"/><circle cx="12" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="11" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="16" r="1.4" fill="currentColor" stroke="none"/><path d="M9 20h6"/></svg>',
+  c7: '<svg viewBox="0 0 24 24"><path d="M9 6V4a3 3 0 0 1 6 0v2"/><line x1="12" y1="9" x2="12" y2="20"/><line x1="9" y1="12" x2="9" y2="20"/><line x1="15" y1="12" x2="15" y2="20"/><line x1="6" y1="9" x2="18" y2="9"/></svg>',
+};
+
+const root = document.getElementById('root');
+const pf = document.getElementById('pf');
+const pp = document.getElementById('pp');
+
+function updProg() {
+  const total = CATS.reduce((a,c) => a + c.items.filter(it => !it.hidden).length, 0);
+  const done = Object.values(st).filter(x => x.done).length;
+  const p = total ? Math.round(done / total * 100) : 0;
+  pf.style.width = p + '%';
+  pp.textContent = p + '%';
+}
+
+function closePops() {
+  document.querySelectorAll('.popup').forEach(x => x.classList.remove('on'));
+  pop = null;
+}
+
+let scrollLockY = null;
+function lockScroll() {
+  scrollLockY = root.scrollTop;
+  const blocker = () => { root.scrollTop = scrollLockY; };
+  root.addEventListener('scroll', blocker, { passive: false });
+  return () => {
+    root.scrollTop = scrollLockY;
+    setTimeout(() => { root.removeEventListener('scroll', blocker); }, 60);
+  };
+}
+
+function itemPassesStoreFilter(it) {
+  if (!selectedStores.length) return true;
+  return it.f.some(tag => selectedStores.includes(tag));
+}
+
+const STORE_LABEL_MAP = { stars:'ריקושט/סיירת', fashion:'דלתא', pharm:'פארם', online:'אליאקספרס', must:'חובה' };
+
+function getCardBadges(it, showAliExpress) {
+  if (it.alts && it.alts.length) {
+    return it.alts.map(alt => ({
+      label: alt.url ? 'אליאקספרס' : alt.lbl.replace('זכאות לכוכבים ', '').trim(),
+      isLink: !!alt.url,
+      url: alt.url || null,
+    }));
+  }
+  if (it.tag) {
+    let cleaned = it.tag.replace(/^\S+\s*/u, '').replace('זכאות לכוכבים ', '').trim();
+    return [{ label: cleaned, isLink: showAliExpress && it.f.includes('online'), url: null }];
+  }
+  const fallbackKey = it.f.find(f => f !== 'all' && (showAliExpress || f !== ALIEXPRESS_STORE_KEY));
+  const label = STORE_LABEL_MAP[fallbackKey] || '';
+  return label ? [{ label, isLink: false, url: null }] : [];
+}
+
+function renderCatBar() {
+  const bar = document.getElementById('catBar');
+  bar.innerHTML = '';
+  const all = document.createElement('button');
+  all.className = 'cat-circle' + (activeCat === 'all' ? ' active' : '');
+  all.setAttribute('aria-label', 'הכל');
+  all.title = 'הכל';
+  all.onclick = () => { activeCat = 'all'; closePops(); render(false); };
+  bar.appendChild(all);
+  CATS.forEach(cat => {
+    if (isCategoryFullyHidden(cat)) return; // e.g. ביגוד תרמי hidden entirely in summer
+    const b = document.createElement('button');
+    b.className = 'cat-circle' + (activeCat === cat.cls ? ' active' : '');
+    b.setAttribute('aria-label', cat.title);
+    b.title = cat.title;
+    b.onclick = () => { activeCat = cat.cls; closePops(); render(false); };
+    bar.appendChild(b);
+  });
+  // Guarantee the last icon is visibly cut off (~30-40%) on initial view,
+  // regardless of screen width — pure CSS overflow only produces this
+  // "for free" on some screens; this makes it deterministic on every device.
+  requestAnimationFrame(enforceLastIconPeek);
+}
+
+function enforceLastIconPeek() {
+  const bar = document.getElementById('catBar');
+  if (!bar) return;
+  const icons = bar.querySelectorAll('.cat-circle');
+  if (icons.length < 2) { bar.style.maxWidth = 'none'; return; }
+
+  const lastIcon = icons[icons.length - 1];
+  const iconWidth = lastIcon.getBoundingClientRect().width || 46;
+
+  // Reset any previous cap before measuring the row's true natural width.
+  bar.style.maxWidth = 'none';
+  const naturalContentWidth = bar.scrollWidth;
+  const parentWidth = bar.parentElement.clientWidth;
+
+  // Show everything up to the last icon, plus ~35% of it (cuts the rest off).
+  const desiredVisibleWidth = naturalContentWidth - iconWidth * 0.65;
+
+  // Never exceed the actual available space (narrow phones) or make the
+  // bar wider than it naturally needs to be (nothing to cut if it already fits).
+  const capped = Math.min(desiredVisibleWidth, parentWidth, naturalContentWidth);
+  bar.style.maxWidth = Math.max(capped, 0) + 'px';
+}
+
+window.addEventListener('resize', () => { if (typeof enforceLastIconPeek === 'function') enforceLastIconPeek(); });
+
+function renderStoreDropdown() {
+  const dd = document.getElementById('storeDropdown');
+  dd.innerHTML = '';
+  const list = document.createElement('div');
+  list.className = 'store-opt-list';
+  getVisibleStoreDefs().forEach(s => {
+    const picked = selectedStores.includes(s.key);
+    const row = document.createElement('div');
+    row.className = 'store-opt' + (picked ? ' picked' : '');
+    row.innerHTML = `<span class="so-cb"></span><span>${s.label}</span>`;
+    row.onclick = e => {
+      e.stopPropagation();
+      if (selectedStores.includes(s.key)) {
+        selectedStores = selectedStores.filter(k => k !== s.key);
+      } else {
+        selectedStores.push(s.key);
+      }
+      renderStoreDropdown();
+      renderStoreTags();
+      updateStoreTriggerLabel();
+      render(false);
+    };
+    list.appendChild(row);
+  });
+  dd.appendChild(list);
+}
+
+function renderStoreTags() {
+  const wrap = document.getElementById('storeTags');
+  wrap.innerHTML = '';
+  selectedStores.forEach(key => {
+    const def = getVisibleStoreDefs().find(s => s.key === key);
+    if (!def) return;
+    const tag = document.createElement('span');
+    tag.className = 'store-tag active-tag';
+    tag.innerHTML = `<span>${def.label}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '✕';
+    btn.onclick = e => {
+      e.stopPropagation();
+      selectedStores = selectedStores.filter(k => k !== key);
+      renderStoreDropdown();
+      renderStoreTags();
+      updateStoreTriggerLabel();
+      render(false);
+    };
+    tag.appendChild(btn);
+    wrap.appendChild(tag);
+  });
+}
+
+function updateStoreTriggerLabel() {
+  const lbl = document.getElementById('storeTriggerLbl');
+  lbl.textContent = selectedStores.length ? `נבחרו ${selectedStores.length} חנויות` : 'כל החנויות';
+}
+
+function render(preserveScroll, newItemId) {
+  let unlock = null;
+  if (preserveScroll) unlock = lockScroll();
+
+  const activeEl = document.activeElement;
+  if (activeEl && root.contains(activeEl) && activeEl.blur) activeEl.blur();
+
+  const showAliExpress = getCurrentRules().show_aliexpress;
+
+  renderCatBar();
+
+  const area = document.getElementById('list-area');
+  area.innerHTML = '';
+
+  CATS.forEach(cat => {
+    if (activeCat !== 'all' && activeCat !== cat.cls) return;
+    const catItems = cat.items.filter(it => !it.hidden && itemPassesStoreFilter(it));
+    if (!catItems.length) return;
+
+    const card = document.createElement('div');
+    card.className = 'cat-card' + (editModeCats.has(cat.cls) ? ' edit-mode' : '');
+
+    const header = document.createElement('div');
+    header.className = 'cat-header';
+    const title = document.createElement('div');
+    title.className = 'cat-title';
+    title.textContent = cat.title;
+    const icons = document.createElement('div');
+    icons.className = 'cat-icons';
+
+    const isEdit = editModeCats.has(cat.cls);
+
+    // Pencil / Done toggle
+    const editBtn = document.createElement('button');
+    editBtn.className = 'cat-icon-btn' + (isEdit ? ' edit-active' : '');
+    editBtn.setAttribute('aria-label', isEdit ? 'סיום עריכה' : 'ערוך');
+    editBtn.innerHTML = isEdit
+      ? '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+    editBtn.dataset.editProtect = '1';
+    editBtn.onclick = (e) => { e.stopPropagation(); requirePhone(() => {
+      isEdit ? editModeCats.delete(cat.cls) : editModeCats.add(cat.cls);
+      render(true);
+    }); };
+
+    // Plus (add — placeholder for future)
+    const addBtn = document.createElement('button');
+    addBtn.className = 'cat-icon-btn';
+    addBtn.setAttribute('aria-label', 'הוסף');
+    addBtn.innerHTML = '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    addBtn.onclick = (e) => { e.stopPropagation(); requirePhone(() => openAddModal(cat)); };
+
+    // Trash (clear category)
+    const trashBtn = document.createElement('button');
+    trashBtn.className = 'cat-icon-btn';
+    trashBtn.setAttribute('aria-label', 'מחק');
+    trashBtn.innerHTML = RECYCLE_SVG;
+    trashBtn.onclick = (e) => { e.stopPropagation(); openRecycleBin(cat.cls, cat.title); };
+
+    icons.append(editBtn, addBtn, trashBtn);
+
+    header.append(title, icons);
+    card.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'product-grid';
+
+    catItems.forEach(it => {
+      const s = st[it.id];
+      const isEditMode = editModeCats.has(cat.cls);
+
+      const pc = document.createElement('div');
+      pc.className = 'product-card' + (it.scroll ? ' has-scroll' : '') + (it.id === newItemId ? ' pc-entering' : '');
+
+      // Trash button (edit mode only)
+      if (isEditMode) {
+        const trash = document.createElement('div');
+        trash.className = 'pc-trash';
+        trash.innerHTML = TRASH_SVG;
+        trash.dataset.editProtect = '1';
+        trash.onclick = (e) => {
+          e.stopPropagation();
+
+          // Find the recycle button in the category header
+          const recycleBtn = card.querySelector('.cat-icon-btn[aria-label="מחק"]');
+
+          if (recycleBtn) {
+            // Calculate flight vector from card center to recycle button center
+            const cardRect = pc.getBoundingClientRect();
+            const targetRect = recycleBtn.getBoundingClientRect();
+            const dx = (targetRect.left + targetRect.width / 2) - (cardRect.left + cardRect.width / 2);
+            const dy = (targetRect.top + targetRect.height / 2) - (cardRect.top + cardRect.height / 2);
+
+            // Apply initial state before transition kicks in
+            pc.style.transformOrigin = 'center center';
+            pc.style.transition = 'none';
+            pc.style.transform = 'scale(1) translate(0,0)';
+            pc.style.opacity = '1';
+
+            // Force reflow, then trigger transition
+            void pc.offsetWidth;
+            pc.classList.add('pc-deleting');
+            pc.style.transform = `scale(0.15) translate(${dx * (1/0.15 * 0.85)}px, ${dy * (1/0.15 * 0.85)}px)`;
+            pc.style.opacity = '0';
+
+            // Pulse the recycle icon
+            recycleBtn.classList.remove('recycle-pulse');
+            void recycleBtn.offsetWidth;
+            setTimeout(() => {
+              recycleBtn.classList.add('recycle-pulse');
+              recycleBtn.addEventListener('animationend', () => recycleBtn.classList.remove('recycle-pulse'), { once: true });
+            }, 350);
+          } else {
+            pc.classList.add('pc-deleting');
+            pc.style.opacity = '0';
+            pc.style.transform = 'scale(0)';
+          }
+
+          setTimeout(() => {
+            // Move to recycle bin instead of permanent delete
+            const itemQty = st[it.id] ? st[it.id].qty : it.qty;
+            if (!trashedItems[cat.cls]) trashedItems[cat.cls] = [];
+            trashedItems[cat.cls].push({ item: JSON.parse(JSON.stringify(it)), qty: itemQty, catTitle: cat.title });
+            cat.items.splice(cat.items.indexOf(it), 1);
+            delete st[it.id];
+            saveTrashed(); saveAll(); render(true); updProg();
+          }, 520);
+        };
+        pc.appendChild(trash);
+      }
+
+      const check = document.createElement('div');
+      check.className = 'pc-check' + (s.done ? ' on' : '');
+      check.innerHTML = '<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
+      check.onclick = (e) => { e.stopPropagation(); st[it.id].done = !st[it.id].done; saveState(); render(true); updProg(); };
+
+      const scrollArea = document.createElement('div');
+      scrollArea.className = 'pc-scroll' + (it.scroll ? ' pc-scroll-on' : '') + ((it.userAdded || cat.cls === 'c1' || it.noImg) ? ' no-img' : '');
+
+      if (!it.userAdded && cat.cls !== 'c1' && !it.noImg) {
+        const img = document.createElement('div');
+        img.className = 'pc-img';
+        img.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>';
+        scrollArea.appendChild(img);
+      }
+
+      const nm = document.createElement('div');
+      nm.className = 'pc-name' + (s.done ? ' done' : '');
+      if (EDITABLE_QTY.has(it.id)) {
+        const displayQty = s.qty !== undefined ? s.qty : it.qty;
+        nm.innerHTML = `<span class="pc-qty-badge">${displayQty}</span><span class="pc-qty-sep"> | </span>${it.name}`;
+      } else {
+        nm.textContent = it.name;
+      }
+
+      scrollArea.appendChild(nm);
+
+      const badges = document.createElement('div');
+      badges.className = 'pc-badges';
+
+      // Qty stepper (edit mode + editable item)
+      if (isEditMode && EDITABLE_QTY.has(it.id)) {
+        const stepper = document.createElement('div');
+        stepper.className = 'qty-stepper';
+        stepper.dataset.editProtect = '1';
+        stepper.onclick = e => e.stopPropagation();
+
+        const currentQty = s.qty !== undefined ? s.qty : it.qty;
+
+        const down = document.createElement('button');
+        down.className = 'qty-btn';
+        down.textContent = '−';
+        if (currentQty <= 1) down.disabled = true;
+        down.onclick = (e) => {
+          e.stopPropagation();
+          if (st[it.id].qty > 1) { st[it.id].qty--; st[it.id].qtyCustomized = true; it.qty = st[it.id].qty; saveState(); render(true); }
+        };
+
+        const val = document.createElement('div');
+        val.className = 'qty-val';
+        val.textContent = currentQty;
+
+        const up = document.createElement('button');
+        up.className = 'qty-btn';
+        up.textContent = '+';
+        up.onclick = (e) => {
+          e.stopPropagation();
+          st[it.id].qty++; st[it.id].qtyCustomized = true; it.qty = st[it.id].qty; saveState(); render(true);
+        };
+
+        stepper.append(up, val, down);
+        badges.appendChild(stepper);
+      } else {
+        getCardBadges(it, showAliExpress).forEach(b => {
+          const pill = document.createElement(b.url ? 'a' : 'div');
+          pill.className = 'store-pill' + (b.isLink ? ' link' : '');
+          if (b.url) { pill.href = b.url; pill.target = '_blank'; pill.rel = 'noopener'; pill.tabIndex = -1; }
+          const icon = b.isLink
+            ? '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>'
+            : '<svg viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/><path d="M2 3h2l2.4 12.2a2 2 0 0 0 2 1.6h7.2a2 2 0 0 0 2-1.6L20 7H5"/></svg>';
+          pill.innerHTML = '<span class="pill-text">' + b.label + '</span>' + icon;
+          badges.appendChild(pill);
+        });
+      }
+
+      pc.append(check, scrollArea, badges);
+      grid.appendChild(pc);
+    });
+
+    card.appendChild(grid);
+    area.appendChild(card);
+  });
+
+  if (unlock) {
+    root.scrollTop = scrollLockY;
+    requestAnimationFrame(() => {
+      root.scrollTop = scrollLockY;
+      requestAnimationFrame(() => { unlock(); });
+    });
+  }
+}
+
+
+function initListApp() {
+new IntersectionObserver(
+  ([e]) => document.getElementById('nav').classList.toggle('stuck', !e.isIntersecting),
+  { root: root, threshold: 0 }
+).observe(document.getElementById('sentinel'));
+
+document.getElementById('storeTrigger').onclick = e => {
+  e.stopPropagation();
+  const dd = document.getElementById('storeDropdown');
+  const arr = document.getElementById('storeArr');
+  const trig = document.getElementById('storeTrigger');
+  const isOpen = dd.classList.toggle('open');
+  trig.classList.toggle('open', isOpen);
+};
+
+document.getElementById('starsTrigger').onclick = e => {
+  e.stopPropagation();
+  const dd = document.getElementById('starsDropdown');
+  const trig = document.getElementById('starsTrigger');
+  const isOpen = dd.classList.toggle('open');
+  trig.classList.toggle('open', isOpen);
+};
+
+document.addEventListener('click', e => {
+  closePops();
+  if (!e.target.closest('.store-trigger-row')) {
+    document.getElementById('storeDropdown').classList.remove('open');
+    document.getElementById('storeTrigger').classList.remove('open');
+    document.getElementById('starsDropdown').classList.remove('open');
+    document.getElementById('starsTrigger').classList.remove('open');
+  }
+});
+
+renderStoreDropdown();
+renderStoreTags();
+updateStoreTriggerLabel();
+render(false);
+updProg();
+
+// ── Sticky nav-height CSS variable ───────────────────
+function setNavHeight() {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  const h = nav.getBoundingClientRect().height;
+  document.documentElement.style.setProperty('--nav-h', h + 'px');
+  console.log('[sticky] --nav-h set to', h + 'px');
+}
+// Run after fonts + render settle
+setTimeout(setNavHeight, 100);
+window.addEventListener('resize', setNavHeight);
+// Re-measure when .stuck class toggles (nav shrinks/grows)
+const _navEl = document.getElementById('nav');
+if (_navEl) new MutationObserver(setNavHeight).observe(_navEl, { attributes: true, attributeFilter: ['class'] });
+
+}
+
+</script>
+</body>
+</html>
